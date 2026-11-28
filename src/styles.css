@@ -33,8 +33,30 @@ body,
 }
 
 .side-panel--left {
+  position: relative;
   width: 260px;
   border-right: 1px solid #cbd5e0;
+}
+
+/* UI21: drag handle on the inner edge of a resizable panel. */
+.side-panel__resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  z-index: 5;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.side-panel__resizer:hover {
+  background: rgba(49, 130, 206, 0.35);
+}
+
+/* While dragging: keep the cursor and avoid selecting text. */
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .side-panel--right {
@@ -818,6 +840,28 @@ body.printing .diagram-area {
 }
 
 .startup-screen__message {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* UI11: a tab whose template is loading shows the loader image. */
+.diagram-loading {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #718096;
+}
+
+.diagram-loading__image {
+  max-width: min(240px, 50%);
+  max-height: 40%;
+  object-fit: contain;
+}
+
+.diagram-loading__message {
   margin: 0;
   font-size: 13px;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isRelationClass, layoutModel, type NodeSection } from '../layout/layout';
+import { layoutModel } from '../layout/elkLayout';
+import { isRelationClass, type NodeSection } from '../layout/layout';
 import { buildModel } from './builder';
 import { parseDependencyXml, parseTcXml } from './parser';
 import { attributeChange, selectArtifacts, visibleClassNames } from './selection';

@@ -218,7 +218,9 @@ selected attributes in a properties panel.
 - **UI11.** Clicking a template activates its tab if it is already open;
    otherwise it opens a new tab (UI19) and starts the use case "Load a
    template" for it. While it runs, the tab shows a loading indicator and its
-   area a loading message; other templates can be opened meanwhile. When it
+   area shows the loader image centered with a short loading message, without
+   a progress bar; other templates can be opened meanwhile. This also applies
+   to a template opened by picking one of its classes (UI20). When it
    finishes, the diagram of the template is shown in its tab.
 - **UI12.** The diagram of a template shows only the following classes of its
    model:
@@ -304,6 +306,9 @@ selected attributes in a properties panel.
    is displayed, and highlights it with a blue frame. The highlight stays
    until the empty diagram area is clicked or another class is picked; the
    properties panel selection is not changed.
+- **UI21.** The width of the templates panel can be changed by dragging its
+   right edge, between 200 and 640 pixels (260 initially). The width is kept
+   while the panel is collapsed and shown again.
 
 ### Properties Panel
 
@@ -521,8 +526,10 @@ Steps TL1–TL5 run on the server; the client receives the built model
    no display name.
 - **TL5.** Cache the built model of the template by its `name`. Selecting the
    template again shows the cached model without parsing or building.
-- **TL6.** The client receives the model and the visible classes (UI12),
-   lays them out, and displays them.
+- **TL6.** The server lays out the visible classes (UI12) and returns the
+   positioned diagram together with the model; it is cached with the model
+   (TL5). The client displays it; expanding, collapsing and moving nodes
+   then happen in the client (UI14, UI15).
 
 ## Use case: Build the intermediate model
 

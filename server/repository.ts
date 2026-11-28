@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, type ReadStream } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { layoutModel } from '../src/layout/elkLayout';
 import { buildModel } from '../src/model/builder';
 import { modelToDto, type TemplateModelDto } from '../src/model/dto';
 import {
@@ -222,10 +223,24 @@ export class TemplateRepository {
     const model = buildModel(selectArtifacts(main, deps));
     // TL4a: display names, the main template's localization first.
     applyDisplayNames(model, localizations);
+
+    // TL6: lay out the visible classes here, so the browser only renders.
+    const visible = visibleClassNames(model, main);
+    const displayNames = new Map(this.infos.map((t) => [t.name, t.displayName]));
+    const diagram = await layoutModel(model, {
+      visible,
+      mainTemplate: info.name,
+      // UI12: classes declared in a dependency template show its display name.
+      templateLabel: (umlClass) =>
+        umlClass.template && umlClass.template !== info.name
+          ? (displayNames.get(umlClass.template) ?? umlClass.template)
+          : undefined,
+    });
     return {
       info,
       model: modelToDto(model),
-      visibleClasses: Array.from(visibleClassNames(model, main)),
+      visibleClasses: Array.from(visible),
+      diagram,
     };
   }
 

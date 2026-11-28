@@ -1,4 +1,4 @@
-import { layoutModel, type DiagramData } from '../layout/layout';
+import type { DiagramData } from '../layout/layout';
 import { modelFromDto, type TemplateModelDto } from '../model/dto';
 import type { Model, TemplateInfo, TemplateListItem } from '../model/types';
 
@@ -33,39 +33,28 @@ export async function listTemplates(): Promise<TemplateListItem[]> {
 }
 
 /**
- * Use case "Load a template": the server builds the model (TL1-TL5); the
- * client restores it and lays out the visible classes (TL6, UI12).
+ * Use case "Load a template": the server builds the model and lays out the
+ * visible classes (TL1-TL6, UI12); the client restores and renders them.
  */
-export function loadTemplate(
-  info: TemplateInfo,
-  templates: TemplateInfo[],
-): Promise<TemplateView> {
+export function loadTemplate(info: TemplateInfo): Promise<TemplateView> {
   let view = views.get(info.name);
   if (!view) {
-    view = fetchView(info, templates);
+    view = fetchView(info);
     view.catch(() => views.delete(info.name));
     views.set(info.name, view);
   }
   return view;
 }
 
-async function fetchView(info: TemplateInfo, templates: TemplateInfo[]): Promise<TemplateView> {
+async function fetchView(info: TemplateInfo): Promise<TemplateView> {
   const dto = await getJson<TemplateModelDto>(`/api/templates/${encodeURIComponent(info.name)}`);
-  const model = modelFromDto(dto.model);
-  const visibleClasses = new Set(dto.visibleClasses);
-
-  // UI12: classes declared in a dependency template show its display name.
-  const displayNames = new Map(templates.map((t) => [t.name, t.displayName]));
-  const diagram = await layoutModel(model, {
-    visible: visibleClasses,
-    mainTemplate: info.name,
-    templateLabel: (umlClass) =>
-      umlClass.template && umlClass.template !== info.name
-        ? (displayNames.get(umlClass.template) ?? umlClass.template)
-        : undefined,
-  });
-
-  return { info, model, visibleClasses, diagram };
+  // TL6: the server builds and lays out the template; the client renders it.
+  return {
+    info,
+    model: modelFromDto(dto.model),
+    visibleClasses: new Set(dto.visibleClasses),
+    diagram: dto.diagram,
+  };
 }
 
 /** Fetches JSON; error responses carry `{ message }` (IV4, LT2). */

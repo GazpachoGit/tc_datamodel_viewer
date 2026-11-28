@@ -6,6 +6,7 @@ import type {
   UmlClass,
   UmlCompound,
 } from './types';
+import type { DiagramData } from '../layout/layout';
 
 /**
  * JSON form of the model for the API (model.md, DTO): Maps and Sets become
@@ -35,6 +36,8 @@ export interface TemplateModelDto {
   model: ModelDto;
   /** Classes rendered on the diagram (UI12). */
   visibleClasses: string[];
+  /** TL6: nodes and edges of the visible classes, laid out by the server. */
+  diagram: DiagramData;
 }
 
 export function modelToDto(model: Model): ModelDto {

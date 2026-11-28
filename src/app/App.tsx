@@ -7,6 +7,7 @@ import { TemplatesPanel } from '../components/templates/TemplatesPanel';
 import type { TemplateInfo, TemplateListItem } from '../model/types';
 import { SelectionContext, type SelectedProperty } from './selection';
 import { closeTab, openTab, updateTab, type Tab, type TabsState } from './tabs';
+import loaderGif from '../assets/loader.gif';
 import { StartupScreen } from '../components/startup/StartupScreen';
 import {
   getStatus,
@@ -29,6 +30,9 @@ type ListState =
   | { kind: 'error'; message: string };
 
 const LOADING: TabState = { kind: 'loading' };
+
+/** UI21: width of the templates panel, in pixels. */
+const TEMPLATES_PANEL_WIDTH = { initial: 260, min: 200, max: 640 };
 
 /** LT3: how often the startup screen asks for the index progress. */
 const POLL_MS = 300;
@@ -137,7 +141,7 @@ export default function App() {
       return;
     }
     // The result goes to the tab by name; a tab closed meanwhile ignores it.
-    loadTemplate(template, templates).then(
+    loadTemplate(template).then(
       (view) => setTabs((current) => updateTab(current, template.name, { kind: 'ready', view })),
       (e: unknown) =>
         setTabs((current) =>
@@ -225,6 +229,7 @@ export default function App() {
           open={templatesOpen}
           onToggle={() => setTemplatesOpen((open) => !open)}
           toolbar={printToolbar}
+          resizable={TEMPLATES_PANEL_WIDTH}
         >
           <TemplatesPanel
             templates={templates}
@@ -296,7 +301,10 @@ function TabContent({
     <div className={'diagram-layer' + (active ? '' : ' diagram-layer--hidden')}>
       {state.kind === 'loading' && (
         // UI11
-        <div className="diagram-placeholder">Loading template "{template.displayName}"…</div>
+        <div className="diagram-loading">
+          <img className="diagram-loading__image" src={loaderGif} alt="" />
+          <p className="diagram-loading__message">Loading {template.displayName}…</p>
+        </div>
       )}
       {state.kind === 'error' && (
         // IV4: the error stays in its tab; other tabs and the panel stay usable.

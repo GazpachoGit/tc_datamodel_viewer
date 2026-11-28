@@ -129,6 +129,10 @@ describe('API on a small template directory', () => {
     const leaf = body.model.classes.find((c) => c.name === 'Leaf');
     expect(leaf?.ancestors).toEqual(['Mid', 'Root']);
     expect(body.visibleClasses.sort()).toEqual(['Leaf', 'Mid']);
+    // TL6: the server lays out the visible classes.
+    expect(body.diagram.nodes.map((n) => n.id).sort()).toEqual(['Leaf', 'Mid']);
+    expect(body.diagram.nodes.every((n) => Number.isFinite(n.position.x))).toBe(true);
+    expect(body.diagram.edges.map((e) => e.id)).toEqual(['Leaf-inherits-Mid']);
     // TL4a: display names from lang/, also for dependency classes.
     expect(leaf?.displayName).toBe('Leaf Class');
     expect(body.model.classes.find((c) => c.name === 'Mid')?.displayName).toBe('Middle Class');
