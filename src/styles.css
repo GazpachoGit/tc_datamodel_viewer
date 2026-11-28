@@ -136,10 +136,19 @@ body,
 
 /* Templates panel (UI10, UI16) */
 
+/* UI16: the search bar stays at the top while the list scrolls. */
+.templates-panel__search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0 16px 10px;
+  background: #f7fafc;
+}
+
 .templates-panel__search {
   display: block;
-  width: calc(100% - 32px);
-  margin: 0 16px 10px;
+  width: 100%;
+  margin: 0;
   padding: 5px 8px;
   border: 1px solid #cbd5e0;
   border-radius: 4px;
@@ -240,8 +249,8 @@ body,
   box-shadow: 0 0 0 2px #2b6cb0;
 }
 
-/* Classes declared by the current template (UI3). */
-.uml-class--main {
+/* UI3: main template classes keep the default yellow; dependency classes are blue. */
+.uml-class--dependency {
   background: #ebf8ff;
 }
 
@@ -297,6 +306,47 @@ body,
   cursor: pointer;
   font-family: 'Cascadia Code', Consolas, monospace;
   font-size: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* UI3: rows are separated by borders. */
+.uml-attr:last-child {
+  border-bottom: 1px solid #e2e8f0;
+}
+
+/* UI3: display name in brackets under a class or property name. */
+.uml-display-name {
+  font-family: 'Segoe UI', system-ui, Helvetica, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  color: #718096;
+}
+
+.uml-attr--selected .uml-display-name {
+  color: #e2e8f0;
+}
+
+/* UI14: section bar of a split dependency class, arrow only. */
+.uml-section__bar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 16px;
+  padding: 0 6px;
+  border: none;
+  border-top: 1px solid #a0aec0;
+  background: rgba(160, 174, 192, 0.15);
+  color: #4a5568;
+  cursor: pointer;
+}
+
+.uml-section__bar:hover {
+  background: rgba(160, 174, 192, 0.35);
+}
+
+.uml-section .uml-class__attrs {
+  padding: 0;
 }
 
 .uml-attr:hover {

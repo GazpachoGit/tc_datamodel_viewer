@@ -49,11 +49,14 @@ function MainContent() {
     return <p className="props-panel__empty">Select an attribute in the diagram.</p>;
   }
 
-  // AR3: class name, then one block per GRM rule.
+  // AR3: class name and display name, then one block per GRM rule.
   if (selected.kind === 'relationClass') {
     return (
       <dl className="props-panel__list">
         <div className="props-panel__row">className : {selected.className}</div>
+        {selected.displayName && (
+          <div className="props-panel__row">displayName : {selected.displayName}</div>
+        )}
         {selected.grmRules.map((rule, index) => (
           <div key={index} className="props-panel__block">
             <div className="props-panel__row props-panel__row--heading">GRMRule:</div>
@@ -71,21 +74,22 @@ function MainContent() {
   let rows: Array<[string, string]>;
   if (selected.kind === 'attribute') {
     const attr = selected.attribute;
-    rows = [
-      ['attributeName', attr.name],
-      ['type', attr.type],
-    ];
+    rows = [['attributeName', attr.name]];
+    if (attr.displayName) {
+      rows.push(['displayName', attr.displayName]);
+    }
+    rows.push(['type', attr.type]);
     if (attr.arrayFlagValue !== undefined && attr.arrayFlagValue !== '') {
       rows.push([attr.arrayFlagName, attr.arrayFlagValue]);
     }
     rows.push(...Object.entries(attr.chars));
   } else {
     const compound = selected.compound;
-    rows = [
-      ['destPropertyName', compound.name],
-      ['type', compound.type],
-      ...Object.entries(compound.chars),
-    ];
+    rows = [['destPropertyName', compound.name]];
+    if (compound.displayName) {
+      rows.push(['displayName', compound.displayName]);
+    }
+    rows.push(['type', compound.type], ...Object.entries(compound.chars));
   }
 
   return (

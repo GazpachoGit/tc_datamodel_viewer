@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRelationClass, layoutModel } from '../layout/layout';
+import { isRelationClass, layoutModel, type NodeSection } from '../layout/layout';
 import { buildModel } from './builder';
 import { parseDependencyXml, parseTcXml } from './parser';
 import { attributeChange, selectArtifacts, visibleClassNames } from './selection';
@@ -228,20 +228,33 @@ describe('template markers and changed attributes (UI13)', () => {
     expect(change(m.classes.get('AppPart')!, 'own')).toBeUndefined();
   });
 
-  it('expands only main template classes and passes changes to nodes (UI13, UI15)', async () => {
+  it('splits changed dependency classes into sections (UI13, UI14, UI15)', async () => {
     const m = model();
     const diagram = await layoutModel(m, { mainTemplate: 'app' });
     const node = (id: string) => diagram.nodes.find((n) => n.id === id)!;
-    expect(node('AppPart').data.initiallyExpanded).toBe(true);
-    expect(node('AppPart').data.isMainTemplate).toBe(true);
-    // A dependency class with attributes changed by the main template starts expanded.
-    expect(node('Part').data.initiallyExpanded).toBe(true);
-    expect(node('Part').data.isMainTemplate).toBe(false);
-    expect(node('Part').data.changes).toEqual({ extra: 'added', coded: 'lov' });
-    expect(node('AppPart').data.changes).toEqual({});
-    // Without a main template every class starts expanded.
+    const names = (section: NodeSection) => [
+      ...section.attributes.map((a) => a.name),
+      ...section.compounds.map((c) => c.name),
+    ];
+
+    // A main template class: one expanded section, main template color.
+    const own = node('AppPart').data;
+    expect(own.isDependency).toBe(false);
+    expect(own.sections.map((s) => s.initiallyExpanded)).toEqual([true]);
+    expect(own.changes).toEqual({});
+
+    // A dependency class changed by the main template: changed rows expanded,
+    // original rows collapsed.
+    const part = node('Part').data;
+    expect(part.isDependency).toBe(true);
+    expect(part.changes).toEqual({ extra: 'added', coded: 'lov' });
+    expect(part.sections.map(names)).toEqual([['extra', 'coded'], ['plain']]);
+    expect(part.sections.map((s) => s.initiallyExpanded)).toEqual([true, false]);
+
+    // Without a main template every class has one expanded section.
     const plain = await layoutModel(m);
-    expect(plain.nodes.every((n) => n.data.initiallyExpanded)).toBe(true);
+    expect(plain.nodes.every((n) => n.data.sections.length === 1)).toBe(true);
+    expect(plain.nodes.every((n) => n.data.sections[0].initiallyExpanded)).toBe(true);
   });
 });
 

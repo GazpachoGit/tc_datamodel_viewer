@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildModel } from '../src/model/builder';
@@ -9,6 +9,12 @@ import {
   parseDependencyXml,
   parseTcXmlStream,
 } from '../src/model/parser';
+import {
+  applyDisplayNames,
+  localizationFileName,
+  parseLocalizationStream,
+  type Localization,
+} from '../src/model/localization';
 import { selectArtifacts, visibleClassNames } from '../src/model/selection';
 import { ModelError, type ParsedFile, type TemplateInfo } from '../src/model/types';
 
@@ -22,6 +28,8 @@ export class TemplateRepository {
   private readonly parsedFiles = new Map<string, Promise<ParsedFile>>();
   /** TL5: built templates by template name. */
   private readonly templates = new Map<string, Promise<TemplateModelDto>>();
+  /** TL2a: localizations by template file name. */
+  private readonly localizations = new Map<string, Promise<Localization>>();
 
   readonly modelDir: string;
   private readonly infos: TemplateInfo[];
@@ -81,20 +89,43 @@ export class TemplateRepository {
     const nameOf = (file: string) =>
       this.infos.find((t) => t.templateFile === file)?.name ?? file.slice(0, -TEMPLATE_SUFFIX.length);
 
+    const includes = info.includes.filter((file) => file !== info.templateFile);
     const [main, ...deps] = await Promise.all([
       this.parse(info.templateFile, info.name, info.dependencyFile),
-      ...info.includes
-        .filter((file) => file !== info.templateFile)
-        .map((file) => this.parse(file, nameOf(file), info.dependencyFile)),
+      ...includes.map((file) => this.parse(file, nameOf(file), info.dependencyFile)),
     ]);
+    // TL2a: localizations of the same files, in the same order.
+    const localizations = await Promise.all(
+      [info.templateFile, ...includes].map((file) => this.localization(file)),
+    );
 
     // TL3, TL4: main template first, then includes in order.
     const model = buildModel(selectArtifacts(main, deps));
+    // TL4a: display names, the main template's localization first.
+    applyDisplayNames(model, localizations);
     return {
       info,
       model: modelToDto(model),
       visibleClasses: Array.from(visibleClassNames(model, main)),
     };
+  }
+
+  /**
+   * TL2a, IN4: streams and parses `lang/<file>_en_US.xml` once per server
+   * run. A missing file means no display names.
+   */
+  private localization(templateFile: string): Promise<Localization> {
+    let result = this.localizations.get(templateFile);
+    if (!result) {
+      const fileName = localizationFileName(templateFile);
+      const path = join(this.modelDir, 'lang', fileName);
+      result = existsSync(path)
+        ? parseLocalizationStream(fileName, createReadStream(path, { encoding: 'utf8' }))
+        : Promise.resolve(new Map());
+      result.catch(() => this.localizations.delete(templateFile));
+      this.localizations.set(templateFile, result);
+    }
+    return result;
   }
 
   /** TL2: streams and parses a template file once per server run. */

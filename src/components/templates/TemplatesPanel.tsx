@@ -28,13 +28,15 @@ export function TemplatesPanel({ templates, selected, loading, onSelect }: Templ
 
   return (
     <div className={'templates-panel' + (loading ? ' templates-panel--loading' : '')}>
-      <input
-        type="search"
-        className="templates-panel__search"
-        placeholder="Search templates"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <div className="templates-panel__search-bar">
+        <input
+          type="search"
+          className="templates-panel__search"
+          placeholder="Search templates"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
       {templates.length === 0 ? (
         <p className="templates-panel__empty">No templates found.</p>
       ) : matches.length === 0 ? (

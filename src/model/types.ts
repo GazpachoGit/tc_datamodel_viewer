@@ -28,6 +28,8 @@ export interface AttributeLov {
 export interface UmlAttribute {
   /** Attribute name from `attributeName`. */
   name: string;
+  /** English display name from the localization files (TL4a); absent when not localized. */
+  displayName?: string;
   /** Template of the file this artifact was read from (UI13). */
   template?: string;
   /** Display type converted from `attributeType` (spec/mapping.md). */
@@ -51,6 +53,8 @@ export interface UmlAttribute {
 export interface UmlCompound {
   /** Property name from `destPropertyName`. */
   name: string;
+  /** English display name from the localization files (TL4a); absent when not localized. */
+  displayName?: string;
   /** Template of the file this artifact was read from (UI13). */
   template?: string;
   /** Display type, always `Compound` (spec/mapping.md). */
@@ -76,6 +80,8 @@ export interface GrmRule {
 /** One UML class (DM2). */
 export interface UmlClass {
   name: string;
+  /** English display name from the localization files (TL4a); absent when not localized. */
+  displayName?: string;
   /**
    * Name of the template whose file declares the class's TcClass; undefined
    * when the class was only created by a reference (UI12).

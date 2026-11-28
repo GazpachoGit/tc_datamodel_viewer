@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +54,17 @@ describe('API on a small template directory', () => {
     );
     // Not listed: no template file (IN3).
     write('orphan_dependency.xml', '<TcBusinessDataIncludes name="orphan"/>');
+    // IN4: localization of the app template only; base has none.
+    mkdirSync(join(dir, 'lang'));
+    write(
+      'lang/app_template_en_US.xml',
+      `<TcBusinessDataLocalization xmlns="http://teamcenter.com/BusinessModel/TcBusinessDataLocalization">
+         <Add>
+           <key id="BusinessObject{::}Leaf" locale="en_US">Leaf Class</key>
+           <key id="BusinessObject{::}Mid" locale="en_US">Middle Class</key>
+         </Add>
+       </TcBusinessDataLocalization>`,
+    );
   });
 
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -77,6 +88,16 @@ describe('API on a small template directory', () => {
     const leaf = body.model.classes.find((c) => c.name === 'Leaf');
     expect(leaf?.ancestors).toEqual(['Mid', 'Root']);
     expect(body.visibleClasses.sort()).toEqual(['Leaf', 'Mid']);
+    // TL4a: display names from lang/, also for dependency classes.
+    expect(leaf?.displayName).toBe('Leaf Class');
+    expect(body.model.classes.find((c) => c.name === 'Mid')?.displayName).toBe('Middle Class');
+  });
+
+  it('works without a localization file (IN4)', async () => {
+    const response = await (await app()).inject('/api/templates/base');
+    expect(response.statusCode).toBe(200);
+    const body = response.json<TemplateModelDto>();
+    expect(body.model.classes.every((c) => c.displayName === undefined)).toBe(true);
   });
 
   it('answers 422 on invalid input and 404 on an unknown template', async () => {
@@ -156,6 +177,15 @@ describe.skipIf(!existsSync(ISSUEMGMT_DIR))('issuemgmt template', () => {
     // UI7: relation classes derive from ImanRelation through IssueRelation.
     expect(classes.get('ImageAfterFix')?.ancestors).toContain('ImanRelation');
     expect(classes.get('ImageAfterFix')?.grmRules).toHaveLength(1);
+
+    // TL4a: display names from examples/issuemgmt/lang, when present.
+    if (existsSync(resolve(ISSUEMGMT_DIR, 'lang'))) {
+      const revision = classes.get('IssueReportRevision');
+      expect(revision?.attributes.find((a) => a.name === 'assigned_user')?.displayName).toBe(
+        'Assigned To',
+      );
+      expect(classes.get('ImageAfterFix')?.displayName).toBe('Issue Fixed Image');
+    }
 
     // TL3: unreferenced dependency classes are not selected.
     expect(classes.has('Dataset')).toBe(false);

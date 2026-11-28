@@ -8,7 +8,7 @@ import type { GrmRule, UmlAttribute, UmlCompound } from '../model/types';
 export type SelectedProperty =
   | { className: string; kind: 'attribute'; attribute: UmlAttribute }
   | { className: string; kind: 'compound'; compound: UmlCompound }
-  | { className: string; kind: 'relationClass'; grmRules: GrmRule[] };
+  | { className: string; kind: 'relationClass'; displayName?: string; grmRules: GrmRule[] };
 
 export interface SelectionState {
   selected: SelectedProperty | null;

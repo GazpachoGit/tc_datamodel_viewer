@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { selectedName, useSelection, type SelectedProperty } from '../../app/selection';
-import { attributeLabel, compoundLabel, type ClassNode } from '../../layout/layout';
+import {
+  attributeLabel,
+  compoundLabel,
+  displayNameLabel,
+  type ClassNode,
+  type NodeSection,
+} from '../../layout/layout';
 import type { AttributeChange } from '../../model/selection';
 import { Chevron } from '../common/Chevron';
 
@@ -13,15 +19,21 @@ const CHANGE_TITLES: Record<AttributeChange, string> = {
 
 /**
  * UML-style class node: name header plus one row per attribute and compound
- * property (UI3). Relation class nodes are colored and selectable (UI7, AR3).
- * Classes from dependency templates show the template name (UI12). The rows
- * can be collapsed with the header arrow (UI14); attributes changed by the
- * main template are highlighted (UI13).
+ * property (UI3), each with its display name in brackets when localized.
+ * Relation class nodes are colored and selectable (UI7, AR3). Classes from
+ * dependency templates show the template name (UI12). Rows collapse with the
+ * header arrow, or per section for a split dependency class (UI14);
+ * attributes changed by the main template are highlighted (UI13).
  */
 export function ClassNodeView({ data }: NodeProps<ClassNode>) {
   const { selected, select } = useSelection();
   // UI15: the initial state comes from the layout; toggling does not re-layout.
-  const [expanded, setExpanded] = useState(data.initiallyExpanded);
+  const [expanded, setExpanded] = useState(() => data.sections.map((s) => s.initiallyExpanded));
+  const toggle = (index: number) =>
+    setExpanded((value) => value.map((open, i) => (i === index ? !open : open)));
+
+  const split = data.sections.length > 1;
+  const hasRows = data.sections.some((s) => s.attributes.length + s.compounds.length > 0);
 
   const isSelected = (name: string) =>
     selected !== null && selected.className === data.className && selectedName(selected) === name;
@@ -31,6 +43,7 @@ export function ClassNodeView({ data }: NodeProps<ClassNode>) {
   const row = (
     name: string,
     label: string,
+    displayName: string | undefined,
     selection: SelectedProperty,
     change?: AttributeChange,
   ) => (
@@ -48,16 +61,37 @@ export function ClassNodeView({ data }: NodeProps<ClassNode>) {
       }}
     >
       {label}
+      {displayName && <div className="uml-display-name">{displayNameLabel(displayName)}</div>}
     </li>
   );
 
-  const hasRows = data.attributes.length + data.compounds.length > 0;
+  const rows = (section: NodeSection) => (
+    <ul className="uml-class__attrs">
+      {section.attributes.map((attr) =>
+        row(
+          attr.name,
+          attributeLabel(attr),
+          attr.displayName,
+          { className: data.className, kind: 'attribute', attribute: attr },
+          data.changes[attr.name],
+        ),
+      )}
+      {section.compounds.map((compound) =>
+        row(compound.name, compoundLabel(compound), compound.displayName, {
+          className: data.className,
+          kind: 'compound',
+          compound,
+        }),
+      )}
+    </ul>
+  );
+
   const classNames = [
     'uml-class',
-    data.isMainTemplate ? 'uml-class--main' : '',
+    data.isDependency ? 'uml-class--dependency' : '',
     data.isRelationClass ? 'uml-class--relation' : '',
     isClassSelected ? 'uml-class--selected' : '',
-    expanded ? '' : 'uml-class--collapsed',
+    !split && !expanded[0] ? 'uml-class--collapsed' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -68,49 +102,59 @@ export function ClassNodeView({ data }: NodeProps<ClassNode>) {
       onClick={
         data.isRelationClass
           ? () =>
-              select({ kind: 'relationClass', className: data.className, grmRules: data.grmRules })
+              select({
+                kind: 'relationClass',
+                className: data.className,
+                displayName: data.displayName,
+                grmRules: data.grmRules,
+              })
           : undefined
       }
     >
       <Handle type="source" position={Position.Top} className="uml-handle" isConnectable={false} />
       <div className="uml-class__name">
-        {hasRows && (
+        {!split && hasRows && (
           <button
             type="button"
             className="icon-button uml-class__toggle nodrag"
-            title={expanded ? 'Collapse attributes' : 'Expand attributes'}
+            title={expanded[0] ? 'Collapse attributes' : 'Expand attributes'}
             onClick={(event) => {
               event.stopPropagation();
-              setExpanded((value) => !value);
+              toggle(0);
             }}
           >
-            <Chevron direction={expanded ? 'down' : 'right'} />
+            <Chevron direction={expanded[0] ? 'down' : 'right'} />
           </button>
         )}
         {data.className}
+        {data.displayName && (
+          <div className="uml-display-name">{displayNameLabel(data.displayName)}</div>
+        )}
         {data.templateLabel && (
           <div className="uml-class__template">{data.templateLabel}</div>
         )}
       </div>
-      {expanded && (
-        <ul className="uml-class__attrs">
-          {data.attributes.map((attr) =>
-            row(
-              attr.name,
-              attributeLabel(attr),
-              { className: data.className, kind: 'attribute', attribute: attr },
-              data.changes[attr.name],
-            ),
-          )}
-          {data.compounds.map((compound) =>
-            row(compound.name, compoundLabel(compound), {
-              className: data.className,
-              kind: 'compound',
-              compound,
-            }),
-          )}
-        </ul>
-      )}
+      {split
+        ? data.sections.map((section, index) => (
+            <div key={index} className="uml-section">
+              <button
+                type="button"
+                className="uml-section__bar nodrag"
+                title={
+                  (expanded[index] ? 'Collapse ' : 'Expand ') +
+                  (index === 0 ? 'changed attributes' : 'original attributes')
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggle(index);
+                }}
+              >
+                <Chevron direction={expanded[index] ? 'down' : 'right'} />
+              </button>
+              {expanded[index] && rows(section)}
+            </div>
+          ))
+        : expanded[0] && rows(data.sections[0])}
       <Handle
         type="target"
         position={Position.Bottom}

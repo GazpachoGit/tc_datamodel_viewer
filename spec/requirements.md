@@ -54,6 +54,12 @@ selected attributes in a properties panel.
    element with `name` and `displayName` attributes and nested
    `include/@file` elements naming dependency template files. A template file
    without a dependency file is not listed.
+- **IN4.** Localizations are in the `lang` subdirectory of the template
+   directory, one file per template file: `X_template.xml` is localized by
+   `lang/X_template_en_US.xml` (root `TcBusinessDataLocalization`, `key`
+   elements with `id`, `locale` and the text). Only the `en_US` locale is
+   used. A missing directory or file means no display names and is not an
+   error; a file that is not well-formed is an error naming the file (IV4).
 
 ## Input validation
 
@@ -157,11 +163,15 @@ selected attributes in a properties panel.
    notation. It contains the class name and a list of attributes showing each
    attribute's name, mapped type, and array marker when applicable.
    Compound properties are rendered after the attributes as `name : Compound`
-   rows without an array marker.
+   rows without an array marker. Property rows are separated by borders.
+   When a class, attribute or compound property has a display name (TL4a),
+   it is shown in square brackets in a lighter gray on a line under the
+   name, e.g. `[Assigned To]`.
    Attribute characteristics are not shown in the class node; they are shown
    in the properties panel. A collapsed node (UI14) shows only its header.
-   Classes declared by the main template have a light blue background;
-   relation classes keep their own color (UI7).
+   Classes declared by the main template have a light yellow background;
+   all other classes have a light blue background; relation classes keep
+   their own color (UI7).
 
    Example diagram representation:
 
@@ -225,16 +235,25 @@ selected attributes in a properties panel.
 - **UI14.** Each class node with attributes or compound properties has one
    button in its header that collapses or expands these rows. Its arrow icon
    points down while the rows are shown and right while they are hidden.
+   A class not declared by the main template but with attributes changed by
+   it (UI13) instead shows two sections without titles: first the changed
+   attributes and the compound properties added by the main template, then
+   the original properties. Each section starts with a thin bar holding the
+   same arrow that collapses or expands only that section; the header has
+   no button.
 - **UI15.** When a template is displayed, the classes declared by the main
-   template, including its relation classes, and the classes with attributes
-   changed by the main template (UI13) are expanded; all other classes are
-   collapsed. The diagram is laid out once for this initial state. The
+   template, including its relation classes, are expanded. For a class with
+   attributes changed by the main template (UI14), the section of changed
+   properties is expanded and the section of original properties is
+   collapsed. All other classes are collapsed. The diagram is laid out once
+   for this initial state. The
    layout is not recomputed when a class is expanded or collapsed;
    expanding a class moves the nodes it would overlap down, and collapsing
    it moves nothing.
 - **UI16.** The templates panel has a search field. The list shows the
    templates whose `name` or `displayName` contains the search text,
-   ignoring case; when none match, it shows a message.
+   ignoring case; when none match, it shows a message. The search field
+   stays visible at the top of the panel while the list scrolls.
 - **UI17.** The templates panel and the properties panel can each be
    collapsed with an arrow button in the panel header that points to the
    panel's screen edge (left and right respectively). A collapsed panel
@@ -251,7 +270,8 @@ selected attributes in a properties panel.
    format `<property name> : <value>`. Use `attributeName` for the attribute
    name, `type` for its mapped type, `isArray` for the array flag, and the
    original XML names for characteristics. Omit missing or empty
-   characteristics.
+   characteristics. When the attribute has a display name (TL4a), a
+   `displayName` line follows the `attributeName` line.
 
 Properties panel for the selected `names` attribute:
 
@@ -289,7 +309,9 @@ typedRefClassName : GroupMember
    `destPropertyName` for the property name, `type` for its mapped type, and
    the original XML names for characteristics (see the Compound section of
    [mapping.md](./mapping.md)). There is no
-   array flag line. Omit missing or empty characteristics.
+   array flag line. Omit missing or empty characteristics. When the property
+   has a display name (TL4a), a `displayName` line follows the
+   `destPropertyName` line.
 
 Properties panel for the selected `approver_group` compound property:
 
@@ -303,7 +325,8 @@ pathToSource : REF(approver,GroupMember).group
 
 - **AR3.** When a relation class is selected, the properties panel lists the
    class name and its GRM rules. Display `className` with the class name on
-   the first line, then one block per GRM rule starting with a `GRMRule:`
+   the first line, followed by a `displayName` line when the class has a
+   display name (TL4a), then one block per GRM rule starting with a `GRMRule:`
    heading followed by the rule's characteristics as defined in the GRMRule
    section of [mapping.md](./mapping.md), one `<property name> : <value>` line each, using the
    original XML names. Omit missing or empty characteristics. Rules keep
@@ -372,6 +395,9 @@ Steps TL1–TL5 run on the server; the client receives the built model
 - **TL2.** Parse each file independently. The parse result of a file is
    cached by file name and reused by other templates, so a shared dependency
    such as `foundation_template.xml` is parsed once while the server runs.
+- **TL2a.** Load the localization file (IN4) of each file loaded by TL1, the
+   same files at the same single level. Each is parsed independently and
+   cached by file name.
 - **TL3.** Select the artifacts to build from:
    - all artifacts of the main template;
    - every class referenced by the main template through `parentClassName`,
@@ -406,6 +432,13 @@ Steps TL1–TL5 run on the server; the client receives the built model
    processing the main template first and then the dependency templates in
    `include` order; therefore, for NF11, a `TcLOV` of the main template takes
    precedence.
+- **TL4a.** After the model is built, assign display names from the
+   localizations of TL2a: a class gets the text of the key
+   `BusinessObject{::}<className>`, an attribute or compound property the
+   text of `Property{::}<className>{::}<name>`. Localizations are searched
+   in the order main template, then dependency templates in `include`
+   order; the first text found wins. A class or property without a key has
+   no display name.
 - **TL5.** Cache the built model of the template by its `name`. Selecting the
    template again shows the cached model without parsing or building.
 - **TL6.** The client receives the model and the visible classes (UI12),
