@@ -30,6 +30,8 @@ export interface UmlAttribute {
   name: string;
   /** English display name from the localization files (TL4a); absent when not localized. */
   displayName?: string;
+  /** Description from the XML (NF13); absent when empty. */
+  description?: string;
   /** Template of the file this artifact was read from (UI13). */
   template?: string;
   /** Display type converted from `attributeType` (spec/mapping.md). */
@@ -55,6 +57,8 @@ export interface UmlCompound {
   name: string;
   /** English display name from the localization files (TL4a); absent when not localized. */
   displayName?: string;
+  /** Description from the XML (NF13); absent when empty. */
+  description?: string;
   /** Template of the file this artifact was read from (UI13). */
   template?: string;
   /** Display type, always `Compound` (spec/mapping.md). */
@@ -82,6 +86,8 @@ export interface UmlClass {
   name: string;
   /** English display name from the localization files (TL4a); absent when not localized. */
   displayName?: string;
+  /** Description from the XML (NF13); absent when empty. */
+  description?: string;
   /**
    * Name of the template whose file declares the class's TcClass; undefined
    * when the class was only created by a reference (UI12).
@@ -128,6 +134,8 @@ export interface RawAttribute {
 export interface RawClass {
   className: string;
   parentClassName?: string;
+  /** `@description`; usually empty, TcStandardType has the real one (NF13). */
+  description?: string;
   attributes: RawAttribute[];
 }
 
@@ -192,6 +200,14 @@ export interface ParsedFile {
   grmRules: RawGrmRule[];
   lovAttaches: RawLovAttach[];
   lovDefinitions: RawLovDefinition[];
+  /** Non-empty `TcStandardType/@description` by `typeName` (NF13). */
+  typeDescriptions: RawTypeDescription[];
+}
+
+/** The description of a business object type, from TcStandardType (NF13). */
+export interface RawTypeDescription {
+  typeName: string;
+  description: string;
 }
 
 /** One template as described by its `_dependency.xml` file (LT1). */

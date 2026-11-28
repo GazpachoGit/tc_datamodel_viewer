@@ -121,6 +121,7 @@ class TcCollector {
       grmRules: [],
       lovAttaches: [],
       lovDefinitions: [],
+      typeDescriptions: [],
     };
     this.parser = createParser(fileName);
     this.parser.on('opentag', (tag) => this.stack.push(this.open(tag)));
@@ -150,6 +151,7 @@ class TcCollector {
         const rawClass: RawClass = {
           className: el.require('className', fileName),
           parentClassName: el.get('parentClassName') ?? undefined,
+          description: el.get('description')?.trim() || undefined,
           attributes: [],
         };
         r.classes.push(rawClass);
@@ -180,7 +182,15 @@ class TcCollector {
         });
         return { kind: 'none' };
       // NF9: relation TcProperty elements in TcStandardType and TcPropertyAttach.
-      case 'TcStandardType':
+      case 'TcStandardType': {
+        // NF13: the business object description of the class.
+        const typeName = el.get('typeName');
+        const description = el.get('description')?.trim();
+        if (typeName && description) {
+          r.typeDescriptions.push({ typeName, description });
+        }
+        return { kind: 'propertyContext', element: el };
+      }
       case 'TcPropertyAttach':
         return { kind: 'propertyContext', element: el };
       case 'TcProperty':

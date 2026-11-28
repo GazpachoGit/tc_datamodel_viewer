@@ -49,30 +49,38 @@ function MainContent() {
     return <p className="props-panel__empty">Select an attribute in the diagram.</p>;
   }
 
-  // AR3: class name and display name, then one block per GRM rule.
+  // AR3: description, then class name, display name and one block per GRM rule.
   if (selected.kind === 'relationClass') {
     return (
-      <dl className="props-panel__list">
-        <div className="props-panel__row">className : {selected.className}</div>
-        {selected.displayName && (
-          <div className="props-panel__row">displayName : {selected.displayName}</div>
-        )}
-        {selected.grmRules.map((rule, index) => (
-          <div key={index} className="props-panel__block">
-            <div className="props-panel__row props-panel__row--heading">GRMRule:</div>
-            {Object.entries(rule.chars).map(([name, value]) => (
-              <div key={name} className="props-panel__row">
-                {name} : {value}
+      <>
+        <DescriptionSection text={selected.description} />
+        <section className="props-section">
+          <h3 className="props-section__title">Characteristics</h3>
+          <dl className="props-panel__list">
+            <div className="props-panel__row">className : {selected.className}</div>
+            {selected.displayName && (
+              <div className="props-panel__row">displayName : {selected.displayName}</div>
+            )}
+            {selected.grmRules.map((rule, index) => (
+              <div key={index} className="props-panel__block">
+                <div className="props-panel__row props-panel__row--heading">GRMRule:</div>
+                {Object.entries(rule.chars).map(([name, value]) => (
+                  <div key={name} className="props-panel__row">
+                    {name} : {value}
+                  </div>
+                ))}
               </div>
             ))}
-          </div>
-        ))}
-      </dl>
+          </dl>
+        </section>
+      </>
     );
   }
 
   let rows: Array<[string, string]>;
+  let description: string | undefined;
   if (selected.kind === 'attribute') {
+    description = selected.attribute.description;
     const attr = selected.attribute;
     rows = [['attributeName', attr.name]];
     if (attr.displayName) {
@@ -85,6 +93,7 @@ function MainContent() {
     rows.push(...Object.entries(attr.chars));
   } else {
     const compound = selected.compound;
+    description = compound.description;
     rows = [['destPropertyName', compound.name]];
     if (compound.displayName) {
       rows.push(['displayName', compound.displayName]);
@@ -92,14 +101,35 @@ function MainContent() {
     rows.push(['type', compound.type], ...Object.entries(compound.chars));
   }
 
+  // AR1, AR2: description, then the characteristics.
   return (
-    <dl className="props-panel__list">
-      {rows.map(([name, value]) => (
-        <div key={name} className="props-panel__row">
-          {name} : {value}
-        </div>
-      ))}
-    </dl>
+    <>
+      <DescriptionSection text={description} />
+      <section className="props-section">
+        <h3 className="props-section__title">Characteristics</h3>
+        <dl className="props-panel__list">
+          {rows.map(([name, value]) => (
+            <div key={name} className="props-panel__row">
+              {name} : {value}
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
+  );
+}
+
+/** AR1-AR3: the Description section of the Main tab. */
+function DescriptionSection({ text }: { text?: string }) {
+  return (
+    <section className="props-section">
+      <h3 className="props-section__title">Description</h3>
+      {text ? (
+        <p className="props-description">{text}</p>
+      ) : (
+        <p className="props-description props-description--empty">No description</p>
+      )}
+    </section>
   );
 }
 

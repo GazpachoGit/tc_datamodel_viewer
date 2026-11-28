@@ -16,6 +16,8 @@ export interface ClassNodeData extends Record<string, unknown> {
   className: string;
   /** Class display name (UI3), if localized. */
   displayName?: string;
+  /** Class description (NF13), shown for a selected relation class (AR3). */
+  description?: string;
   /**
    * Property rows. One section for most classes (toggled from the header);
    * two for a dependency class changed by the main template (UI14): first
@@ -168,6 +170,7 @@ export async function layoutModel(
     return {
       className: umlClass.name,
       displayName: umlClass.displayName,
+      description: umlClass.description,
       sections,
       isRelationClass: isRelationClass(umlClass),
       templateLabel: options.templateLabel?.(umlClass),

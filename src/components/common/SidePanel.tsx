@@ -7,6 +7,8 @@ interface SidePanelProps {
   title: string;
   open: boolean;
   onToggle: () => void;
+  /** Optional row of actions above the header (UI18). */
+  toolbar?: ReactNode;
   children: ReactNode;
 }
 
@@ -15,7 +17,7 @@ interface SidePanelProps {
  * its edge that collapses it; collapsed, only a tab with the title remains,
  * and clicking the tab opens the panel again.
  */
-export function SidePanel({ side, title, open, onToggle, children }: SidePanelProps) {
+export function SidePanel({ side, title, open, onToggle, toolbar, children }: SidePanelProps) {
   if (!open) {
     return (
       <button
@@ -31,6 +33,7 @@ export function SidePanel({ side, title, open, onToggle, children }: SidePanelPr
   }
   return (
     <aside className={`side-panel side-panel--${side}`}>
+      {toolbar && <div className="side-panel__toolbar">{toolbar}</div>}
       <div className="side-panel__header">
         <h2 className="side-panel__title">{title}</h2>
         <button

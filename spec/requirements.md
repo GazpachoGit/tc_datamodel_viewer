@@ -155,6 +155,7 @@ selected attributes in a properties panel.
 
 - **UI1.** The UI contains three areas: a templates panel on the left, a
    UML-like class diagram in the center, and a properties panel on the right.
+   The templates panel also holds the print buttons (UI18).
 - **UI2.** The diagram connects parent and child classes with inheritance
    relations. Relation connections (NF9) are rendered as dashed edges with an
    arrow pointing from the primary class to the relation class, visually
@@ -259,12 +260,42 @@ selected attributes in a properties panel.
    panel's screen edge (left and right respectively). A collapsed panel
    leaves a narrow tab at that edge with the panel name; clicking the tab
    shows the panel again.
+- **UI18.** Above the templates panel header there are two buttons, enabled
+   while a template diagram is displayed. Both print the diagram in its
+   current state (expanded and collapsed nodes, moved nodes, highlights):
+   - **Print** opens the browser print dialog. The printed page shows only
+     the whole diagram fitted to an A4 landscape page; the panels and the
+     diagram controls are hidden. Afterwards the previous view is restored.
+   - **Print image** saves a PDF file `<template name>-diagram.pdf` with an
+     image of the whole diagram fitted to one A4 page, in the orientation
+     that matches the diagram.
+
+   The buttons are not shown while the templates panel is collapsed.
 
 ### Properties Panel
 
+- **AR0.** The Main tab has two sections with headings, in this order:
+   **Description** and **Characteristics**. Description shows the
+   description (NF13) of the selected attribute, compound property, or
+   relation class as wrapped text, or `No description` when there is none.
+   Characteristics shows the lines defined by AR1–AR3.
+
+Main tab for the selected `names` attribute:
+
+```text
+DESCRIPTION
+Names of the example object.
+
+CHARACTERISTICS
+attributeName : names
+type : String
+isArray : true
+maxStringLength : 128
+```
+
 #### Attribute representation
 
-- **AR1.** When an attribute is selected, the properties panel lists its name,
+- **AR1.** When an attribute is selected, the Characteristics section (AR0) lists its name,
    mapped type, array flag, and characteristics (see the Attribute section of
    [mapping.md](./mapping.md)). Display each item on a separate line in the
    format `<property name> : <value>`. Use `attributeName` for the attribute
@@ -273,7 +304,7 @@ selected attributes in a properties panel.
    characteristics. When the attribute has a display name (TL4a), a
    `displayName` line follows the `attributeName` line.
 
-Properties panel for the selected `names` attribute:
+Characteristics of the selected `names` attribute:
 
 ```text
 attributeName : names
@@ -282,7 +313,7 @@ isArray : true
 maxStringLength : 128
 ```
 
-Properties panel for the selected `severity` integer attribute:
+Characteristics of the selected `severity` integer attribute:
 
 ```text
 attributeName : severity
@@ -292,7 +323,7 @@ lowerBoundValue : 1
 upperBoundValue : 10
 ```
 
-Properties panel for the selected `approver` typed reference attribute:
+Characteristics of the selected `approver` typed reference attribute:
 
 ```text
 attributeName : approver
@@ -303,7 +334,7 @@ typedRefClassName : GroupMember
 
 #### Compound property representation
 
-- **AR2.** When a compound property is selected, the properties panel lists
+- **AR2.** When a compound property is selected, the Characteristics section (AR0) lists
    its name, mapped type, and mapped characteristics. Display each item on a
    separate line in the format `<property name> : <value>`. Use
    `destPropertyName` for the property name, `type` for its mapped type, and
@@ -313,7 +344,7 @@ typedRefClassName : GroupMember
    has a display name (TL4a), a `displayName` line follows the
    `destPropertyName` line.
 
-Properties panel for the selected `approver_group` compound property:
+Characteristics of the selected `approver_group` compound property:
 
 ```text
 destPropertyName : approver_group
@@ -323,7 +354,7 @@ pathToSource : REF(approver,GroupMember).group
 
 #### Relation class representation
 
-- **AR3.** When a relation class is selected, the properties panel lists the
+- **AR3.** When a relation class is selected, the Characteristics section (AR0) lists the
    class name and its GRM rules. Display `className` with the class name on
    the first line, followed by a `displayName` line when the class has a
    display name (TL4a), then one block per GRM rule starting with a `GRMRule:`
@@ -332,7 +363,7 @@ pathToSource : REF(approver,GroupMember).group
    original XML names. Omit missing or empty characteristics. Rules keep
    their input order.
 
-Properties panel for the selected `ExampleRelation` relation class:
+Characteristics of the selected `ExampleRelation` relation class:
 
 ```text
 className : ExampleRelation
@@ -406,8 +437,8 @@ Steps TL1–TL5 run on the server; the client receives the built model
      `TcGRMRule/@relationTypeName`, or `TcLOVAttach/@typeName`;
    - for each referenced class, its `TcClass` with attributes, and its
      `TcAttributeAttach`, `TcCompoundPropertyRule`, `TcGRMRule` (by
-     `relationTypeName`), and `TcLOVAttach` elements from the dependency
-     templates; the parent of a selected class is selected the same way,
+     `relationTypeName`), and `TcLOVAttach` elements and the `description`
+     of its `TcStandardType` (NF13) from the dependency templates; the parent of a selected class is selected the same way,
      up to the root of the hierarchy;
    - the `TcLOV` definitions named by the `lovName` of selected LOV
      attachments.
@@ -507,3 +538,12 @@ Steps TL1–TL5 run on the server; the client receives the built model
    of its parent, the parent's parent, and so on up to a class without a
    parent, nearest first. A class that appears among its own ancestors is
    invalid input (IV8).
+- **NF13.** Assign descriptions; an empty or missing value means no
+   description:
+   - a class takes the first non-empty `description` of a `TcStandardType`
+     whose `typeName` is the class name, otherwise the first non-empty
+     `description` of its `TcClass`, searching the files in the order of
+     TL4 (main template first);
+   - an attribute takes the `description` of its `TcAttribute`;
+   - a compound property takes the `description` of its
+     `TcCompoundPropertyRule`.

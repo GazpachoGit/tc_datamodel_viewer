@@ -258,6 +258,50 @@ describe('template markers and changed attributes (UI13)', () => {
   });
 });
 
+describe('descriptions (NF13)', () => {
+  const lib = tc(
+    'lib',
+    `<TcClass className="Doc" description="class text in lib">
+       <TcAttribute attributeName="title" attributeType="POM_string" isArray="false"
+           description=" Title of the document. "/>
+       <TcAttribute attributeName="blank" attributeType="POM_string" isArray="false"
+           description=""/>
+     </TcClass>
+     <TcClass className="Plain" description="Only on TcClass"/>
+     <TcStandardType typeName="Doc" description="Business object text in lib"/>
+     <TcCompoundPropertyRule destTypeName="Doc" destPropertyName="calc" pathToSource="x"
+         description="Computed value"/>`,
+  );
+  const app = tc(
+    'app',
+    `<TcClass className="AppDoc" parentClassName="Doc"/>
+     <TcClass className="Uses" parentClassName="Plain"/>
+     <TcStandardType typeName="AppDoc" description="Main template type"/>`,
+  );
+
+  it('reads class descriptions from TcClass and TcStandardType', () => {
+    expect(lib.classes.find((c) => c.className === 'Doc')?.description).toBe('class text in lib');
+    expect(lib.typeDescriptions).toEqual([
+      { typeName: 'Doc', description: 'Business object text in lib' },
+    ]);
+  });
+
+  it('prefers TcStandardType, falls back to TcClass, and carries dependency texts', () => {
+    const model = buildModel(selectArtifacts(app, [lib]));
+    expect(model.classes.get('AppDoc')?.description).toBe('Main template type');
+    expect(model.classes.get('Doc')?.description).toBe('Business object text in lib');
+    expect(model.classes.get('Plain')?.description).toBe('Only on TcClass');
+    expect(model.classes.get('Uses')?.description).toBeUndefined();
+  });
+
+  it('describes attributes and compound properties, ignoring empty texts', () => {
+    const doc = buildModel(selectArtifacts(app, [lib])).classes.get('Doc')!;
+    expect(doc.attributes.get('title')?.description).toBe('Title of the document.');
+    expect(doc.attributes.get('blank')?.description).toBeUndefined();
+    expect(doc.compounds.get('calc')?.description).toBe('Computed value');
+  });
+});
+
 describe('visibleClassNames (UI12)', () => {
   it('shows main classes, their direct parents and relation classes only', () => {
     const visible = visibleClassNames(buildMain(), main);

@@ -16,6 +16,8 @@
     "@xyflow/react": "^13.0.3",
     "elkjs": "^0.12.1",
     "fastify": "^5.12.8",
+    "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "saxes": "^6.0.0"

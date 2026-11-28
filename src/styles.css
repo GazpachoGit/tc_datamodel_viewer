@@ -433,6 +433,34 @@ body,
   margin-top: 12px;
 }
 
+/* Main tab sections: Description and Characteristics (AR1-AR3). */
+.props-section + .props-section {
+  margin-top: 16px;
+}
+
+.props-section__title {
+  margin: 0 0 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #4a5568;
+}
+
+.props-description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.props-description--empty {
+  color: #a0aec0;
+}
+
 .props-panel__row--heading {
   font-weight: 600;
 }
@@ -463,4 +491,88 @@ body,
 .loading {
   padding: 32px;
   color: #718096;
+}
+
+/* Print toolbar above the templates panel header (UI18) */
+
+.side-panel__toolbar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px 0 16px;
+}
+
+.toolbar-button {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e0;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #2d3748;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.toolbar-button:hover:not(:disabled) {
+  background: #edf2f7;
+}
+
+.toolbar-button:disabled {
+  color: #a0aec0;
+  cursor: default;
+}
+
+/* Arrow marker definitions live in the viewport (UI18) but take no space. */
+.uml-markers {
+  position: absolute;
+  overflow: hidden;
+}
+
+/*
+ * UI18 "Print": while printing (and while the view is fitted just before it)
+ * only the diagram is shown, at a fixed A4-landscape-like size so the fitted
+ * view matches the printed page.
+ */
+body.printing .side-panel,
+body.printing .side-tab,
+body.printing .react-flow__controls,
+body.printing .react-flow__background {
+  display: none;
+}
+
+body.printing .diagram {
+  flex: none;
+  width: 1040px;
+  height: 700px;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root,
+  .app {
+    height: auto;
+  }
+
+  .side-panel,
+  .side-tab,
+  .react-flow__controls,
+  .react-flow__background {
+    display: none !important;
+  }
+
+  .diagram {
+    flex: none;
+    width: 1040px;
+    height: 700px;
+  }
+
+  .uml-class {
+    box-shadow: none;
+  }
 }

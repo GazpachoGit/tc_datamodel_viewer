@@ -14,6 +14,7 @@ import type {
 export interface ClassDto {
   name: string;
   displayName?: string;
+  description?: string;
   template?: string;
   parent?: string;
   ancestors: string[];
@@ -42,6 +43,7 @@ export function modelToDto(model: Model): ModelDto {
     classes: Array.from(model.classes.values(), (c) => ({
       name: c.name,
       displayName: c.displayName,
+      description: c.description,
       template: c.template,
       parent: c.parent,
       ancestors: c.ancestors,
@@ -59,6 +61,7 @@ export function modelFromDto(dto: ModelDto): Model {
     classes.set(c.name, {
       name: c.name,
       displayName: c.displayName,
+      description: c.description,
       template: c.template,
       parent: c.parent,
       ancestors: c.ancestors,

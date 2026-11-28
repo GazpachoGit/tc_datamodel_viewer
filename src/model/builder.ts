@@ -134,6 +134,9 @@ export function buildModel(files: ParsedFile[]): Model {
     }
   }
 
+  // NF13: class descriptions, TcStandardType first, then TcClass, in file order.
+  assignClassDescriptions(model, files);
+
   // NF12, IV8: ancestors of every class, nearest first.
   for (const umlClass of model.classes.values()) {
     umlClass.ancestors = computeAncestors(model, umlClass);
@@ -199,6 +202,7 @@ function addAttribute(umlClass: UmlClass, rawAttr: RawAttribute, file: ParsedFil
   const attribute: UmlAttribute = {
     name: rawAttr.name,
     template: file.template,
+    description: descriptionOf(rawAttr.xmlAttributes),
     type: typeMapping.type,
     isArray: arrayFlagValue === 'true',
     arrayFlagName: ARRAY_FLAG,
@@ -215,6 +219,7 @@ function addCompound(umlClass: UmlClass, rule: RawCompoundRule, file: ParsedFile
   umlClass.compounds.set(rule.destPropertyName, {
     name: rule.destPropertyName,
     template: file.template,
+    description: descriptionOf(rule.xmlAttributes),
     type: COMPOUND_TYPE,
     chars: pickChars(rule.xmlAttributes, COMPOUND_CHARS),
   });
@@ -258,6 +263,36 @@ function addGrmRule(
     template: file.template,
     chars: pickChars(rule.xmlAttributes, GRM_RULE_CHARS),
   });
+}
+
+/** NF13: a non-empty `description` XML attribute, trimmed. */
+function descriptionOf(xmlAttributes: Record<string, string>): string | undefined {
+  return xmlAttributes['description']?.trim() || undefined;
+}
+
+/**
+ * NF13: a class takes the first non-empty TcStandardType description, then
+ * the first non-empty TcClass description, searching the files in order
+ * (main template first, TL4).
+ */
+function assignClassDescriptions(model: Model, files: ParsedFile[]): void {
+  const fromTypes = new Map<string, string>();
+  const fromClasses = new Map<string, string>();
+  for (const file of files) {
+    for (const { typeName, description } of file.typeDescriptions) {
+      if (!fromTypes.has(typeName)) {
+        fromTypes.set(typeName, description);
+      }
+    }
+    for (const rawClass of file.classes) {
+      if (rawClass.description && !fromClasses.has(rawClass.className)) {
+        fromClasses.set(rawClass.className, rawClass.description);
+      }
+    }
+  }
+  for (const umlClass of model.classes.values()) {
+    umlClass.description = fromTypes.get(umlClass.name) ?? fromClasses.get(umlClass.name);
+  }
 }
 
 /**

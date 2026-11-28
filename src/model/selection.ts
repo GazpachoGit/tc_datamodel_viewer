@@ -9,11 +9,13 @@ import type {
   RawCompoundRule,
   RawGrmRule,
   RawLovAttach,
+  RawTypeDescription,
 } from './types';
 
 /** Artifacts of one dependency file about one class (TL3). */
 interface ClassArtifacts {
   classes: RawClass[];
+  typeDescriptions: RawTypeDescription[];
   attaches: RawAttributeAttach[];
   compoundRules: RawCompoundRule[];
   grmRules: RawGrmRule[];
@@ -62,6 +64,7 @@ export function selectArtifacts(main: ParsedFile, deps: ParsedFile[]): ParsedFil
       const target = picked[i];
       const kept = withoutMainDefinitions(artifacts, className, own);
       target.classes.push(...kept.classes);
+      target.typeDescriptions.push(...kept.typeDescriptions);
       target.attaches.push(...kept.attaches);
       target.compoundRules.push(...kept.compoundRules);
       target.grmRules.push(...kept.grmRules);
@@ -207,6 +210,7 @@ function withoutMainDefinitions(
     classes: own.parents.has(className)
       ? artifacts.classes.map((c) => ({ ...c, parentClassName: undefined }))
       : artifacts.classes,
+    typeDescriptions: artifacts.typeDescriptions,
     attaches: artifacts.attaches,
     compoundRules: artifacts.compoundRules,
     grmRules: artifacts.grmRules.filter((r) => !ownGrmRules?.has(grmRuleKey(r))),
@@ -233,6 +237,7 @@ function indexByClass(file: ParsedFile): Map<string, ClassArtifacts> {
     return artifacts;
   };
   file.classes.forEach((c) => of(c.className).classes.push(c));
+  file.typeDescriptions.forEach((d) => of(d.typeName).typeDescriptions.push(d));
   file.attaches.forEach((a) => of(a.className).attaches.push(a));
   file.compoundRules.forEach((r) => of(r.destTypeName).compoundRules.push(r));
   file.grmRules.forEach((r) => of(r.relationTypeName).grmRules.push(r));
@@ -241,5 +246,12 @@ function indexByClass(file: ParsedFile): Map<string, ClassArtifacts> {
 }
 
 function emptyArtifacts(): ClassArtifacts {
-  return { classes: [], attaches: [], compoundRules: [], grmRules: [], lovAttaches: [] };
+  return {
+    classes: [],
+    typeDescriptions: [],
+    attaches: [],
+    compoundRules: [],
+    grmRules: [],
+    lovAttaches: [],
+  };
 }

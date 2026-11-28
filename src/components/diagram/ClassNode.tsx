@@ -106,6 +106,7 @@ export function ClassNodeView({ data }: NodeProps<ClassNode>) {
                 kind: 'relationClass',
                 className: data.className,
                 displayName: data.displayName,
+                description: data.description,
                 grmRules: data.grmRules,
               })
           : undefined

@@ -187,6 +187,13 @@ describe.skipIf(!existsSync(ISSUEMGMT_DIR))('issuemgmt template', () => {
       expect(classes.get('ImageAfterFix')?.displayName).toBe('Issue Fixed Image');
     }
 
+    // NF13: descriptions from TcStandardType and TcAttribute.
+    expect(classes.get('ImageAfterFix')?.description).toMatch(/^Relation from issue revision/);
+    expect(
+      classes.get('IssueReportRevision')?.attributes.find((a) => a.name === 'design_review_gate')
+        ?.description,
+    ).toBeTruthy();
+
     // TL3: unreferenced dependency classes are not selected.
     expect(classes.has('Dataset')).toBe(false);
     expect(classes.size).toBeLessThan(100);

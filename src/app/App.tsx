@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Diagram } from '../components/diagram/Diagram';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Diagram, type DiagramHandle } from '../components/diagram/Diagram';
 import { SidePanel } from '../components/common/SidePanel';
 import { PropertiesPanel } from '../components/properties/PropertiesPanel';
 import { TemplatesPanel } from '../components/templates/TemplatesPanel';
@@ -27,6 +27,9 @@ export default function App() {
   // UI17: both side panels can be collapsed to a tab.
   const [templatesOpen, setTemplatesOpen] = useState(true);
   const [propertiesOpen, setPropertiesOpen] = useState(true);
+  // UI18: printing the displayed diagram.
+  const diagramRef = useRef<DiagramHandle>(null);
+  const [printing, setPrinting] = useState(false);
 
   const selection = useMemo(() => ({ selected, select: setSelected }), [selected]);
 
@@ -58,6 +61,50 @@ export default function App() {
   const templates = templateList.templates;
 
   const loading = state.kind === 'loading';
+
+  const runPrint = async (action: (diagram: DiagramHandle) => Promise<void>) => {
+    const diagram = diagramRef.current;
+    if (!diagram || printing) {
+      return;
+    }
+    setPrinting(true);
+    try {
+      await action(diagram);
+    } catch (e) {
+      window.alert(`Printing failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setPrinting(false);
+    }
+  };
+  const printDisabled = state.kind !== 'ready' || printing;
+  const printToolbar = (
+    <>
+      <button
+        type="button"
+        className="toolbar-button"
+        disabled={printDisabled}
+        title="Print the whole diagram with the browser print dialog"
+        onClick={() => runPrint((diagram) => diagram.print())}
+      >
+        Print
+      </button>
+      <button
+        type="button"
+        className="toolbar-button"
+        disabled={printDisabled}
+        title="Save a PDF with an image of the whole diagram"
+        onClick={() =>
+          runPrint((diagram) =>
+            diagram.exportImage(
+              `${state.kind === 'ready' ? state.view.info.name : 'diagram'}-diagram.pdf`,
+            ),
+          )
+        }
+      >
+        Print image
+      </button>
+    </>
+  );
   const selectedTemplate =
     state.kind === 'empty' ? null : state.kind === 'ready' ? state.view.info : state.template;
 
@@ -88,6 +135,7 @@ export default function App() {
           title="Templates"
           open={templatesOpen}
           onToggle={() => setTemplatesOpen((open) => !open)}
+          toolbar={printToolbar}
         >
           <TemplatesPanel
             templates={templates}
@@ -96,7 +144,7 @@ export default function App() {
             onSelect={openTemplate}
           />
         </SidePanel>
-        <DiagramArea state={state} />
+        <DiagramArea state={state} diagramRef={diagramRef} />
         <SidePanel
           side="right"
           title="Properties"
@@ -110,7 +158,13 @@ export default function App() {
   );
 }
 
-function DiagramArea({ state }: { state: DiagramState }) {
+function DiagramArea({
+  state,
+  diagramRef,
+}: {
+  state: DiagramState;
+  diagramRef: RefObject<DiagramHandle | null>;
+}) {
   switch (state.kind) {
     case 'empty': // UI9
       return <div className="diagram-placeholder">Select a template on the left.</div>;
@@ -130,6 +184,7 @@ function DiagramArea({ state }: { state: DiagramState }) {
     case 'ready':
       return (
         <Diagram
+          ref={diagramRef}
           key={state.view.info.name}
           nodes={state.view.diagram.nodes}
           edges={state.view.diagram.edges}
