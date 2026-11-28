@@ -12,7 +12,8 @@ export interface AppOptions {
 
 /**
  * HTTP API of the viewer (design.md, «Контракт API»):
- * - `GET /api/templates` — template list (LT1, UI10);
+ * - `GET /api/status` — progress of the class index (LT3);
+ * - `GET /api/templates` — template list (LT1, LT3, UI10), 503 until indexed;
  * - `GET /api/templates/:name` — built model of one template (TL1-TL6).
  * Invalid input (IV*) answers 422 with `{ message }`, an unknown template 404.
  */
@@ -22,6 +23,23 @@ export async function buildApp({
   logger = false,
 }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger });
+
+  // LT3: the class index is built in the background; the client shows a
+  // loader with this progress until it is ready.
+  app.get('/api/status', async () => repository.status());
+
+  // Template requests wait for the index: 503 while indexing or after it failed.
+  app.addHook('onRequest', async (request, reply) => {
+    if (!request.url.startsWith('/api/templates')) {
+      return;
+    }
+    const status = repository.status();
+    if (status.state !== 'ready') {
+      return reply.code(503).send({
+        message: status.state === 'error' ? status.message : 'The server is indexing templates',
+      });
+    }
+  });
 
   app.get('/api/templates', async () => repository.list());
 

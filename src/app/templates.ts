@@ -14,6 +14,19 @@ export interface TemplateView {
 /** TL5 on the client: laid-out templates by name, for switching back. */
 const views = new Map<string, Promise<TemplateView>>();
 
+/** LT3: progress of the server's class index (`GET /api/status`). */
+export interface IndexStatus {
+  state: 'indexing' | 'ready' | 'error';
+  done: number;
+  total: number;
+  message?: string;
+}
+
+/** LT3: the index progress; rejects while the server is unreachable. */
+export async function getStatus(): Promise<IndexStatus> {
+  return getJson<IndexStatus>('/api/status');
+}
+
 /** LT1: the template list from the server, sorted by display name (UI10). */
 export async function listTemplates(): Promise<TemplateListItem[]> {
   return getJson<TemplateListItem[]>('/api/templates');

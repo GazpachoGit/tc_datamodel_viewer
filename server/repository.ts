@@ -1,5 +1,5 @@
-import { createReadStream, existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { createReadStream, existsSync, type ReadStream } from 'node:fs';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildModel } from '../src/model/builder';
 import { modelToDto, type TemplateModelDto } from '../src/model/dto';
@@ -26,6 +26,17 @@ import {
   type TemplateListItem,
 } from '../src/model/types';
 
+/** LT3: state of the class index, reported by `GET /api/status`. */
+export interface IndexStatus {
+  state: 'indexing' | 'ready' | 'error';
+  /** Bytes of template and localization files read so far. */
+  done: number;
+  /** Bytes to read in total. */
+  total: number;
+  /** Error message when the state is `error`. */
+  message?: string;
+}
+
 /**
  * Templates of one directory and the caches of the use case "Load a
  * template". Built once at server start; changes in the directory are
@@ -44,6 +55,7 @@ export class TemplateRepository {
   private readonly templateFiles: Set<string>;
   /** LT3: the template list with the classes of each template. */
   private items: TemplateListItem[] = [];
+  private indexing: IndexStatus = { state: 'indexing', done: 0, total: 0 };
 
   private constructor(modelDir: string, infos: TemplateInfo[], templateFiles: Set<string>) {
     this.modelDir = modelDir;
@@ -56,7 +68,21 @@ export class TemplateRepository {
    * Only templates with a template file are listed. Throws ModelError on a
    * malformed dependency file (LT2).
    */
+  /** LT1 and LT3 together: the repository is ready when returned. */
   static async open(modelDir: string): Promise<TemplateRepository> {
+    const repository = await TemplateRepository.load(modelDir);
+    await repository.index();
+    if (repository.indexing.state === 'error') {
+      throw new ModelError(repository.indexing.message ?? 'Indexing failed');
+    }
+    return repository;
+  }
+
+  /**
+   * LT1: reads the dependency files. Classes are not indexed yet; call
+   * `index()` (the server does it in the background, LT3).
+   */
+  static async load(modelDir: string): Promise<TemplateRepository> {
     const entries = await readdir(modelDir, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile()).map((e) => e.name);
     const templateFiles = new Set(files.filter((f) => f.endsWith(TEMPLATE_SUFFIX)));
@@ -69,9 +95,59 @@ export class TemplateRepository {
       }
     }
     infos.sort((a, b) => a.displayName.localeCompare(b.displayName));
-    const repository = new TemplateRepository(modelDir, infos, templateFiles);
-    await repository.indexClasses();
-    return repository;
+    return new TemplateRepository(modelDir, infos, templateFiles);
+  }
+
+  /** LT3: progress of the class index, in bytes of files read. */
+  status(): IndexStatus {
+    return { ...this.indexing };
+  }
+
+  /**
+   * LT3: indexes the classes of every template. Progress is the share of the
+   * template and localization files read so far; a malformed file ends the
+   * indexing with an error naming it.
+   */
+  async index(): Promise<void> {
+    this.indexing = { state: 'indexing', done: 0, total: await this.bytesToRead() };
+    try {
+      await this.indexClasses();
+      this.indexing = { ...this.indexing, state: 'ready', done: this.indexing.total };
+    } catch (e) {
+      this.indexing = {
+        ...this.indexing,
+        state: 'error',
+        message: e instanceof Error ? e.message : String(e),
+      };
+    }
+  }
+
+  /** Total size of the template files and their localizations (LT3). */
+  private async bytesToRead(): Promise<number> {
+    const paths = new Set<string>();
+    for (const info of this.infos) {
+      for (const file of [info.templateFile, ...info.includes]) {
+        if (this.templateFiles.has(file)) {
+          paths.add(join(this.modelDir, file));
+          const lang = join(this.modelDir, 'lang', localizationFileName(file));
+          if (existsSync(lang)) {
+            paths.add(lang);
+          }
+        }
+      }
+    }
+    const sizes = await Promise.all(Array.from(paths, async (path) => (await stat(path)).size));
+    return sizes.reduce((sum, size) => sum + size, 0);
+  }
+
+  /** Reads a file as text chunks, counting the bytes into the index progress. */
+  private async *readCounted(stream: ReadStream): AsyncIterable<string> {
+    let counted = 0;
+    for await (const chunk of stream) {
+      this.indexing.done += stream.bytesRead - counted;
+      counted = stream.bytesRead;
+      yield chunk as string;
+    }
   }
 
   /**
@@ -163,7 +239,10 @@ export class TemplateRepository {
       const fileName = localizationFileName(templateFile);
       const path = join(this.modelDir, 'lang', fileName);
       result = existsSync(path)
-        ? parseLocalizationStream(fileName, createReadStream(path, { encoding: 'utf8' }))
+        ? parseLocalizationStream(
+            fileName,
+            this.readCounted(createReadStream(path, { encoding: 'utf8' })),
+          )
         : Promise.resolve(new Map());
       result.catch(() => this.localizations.delete(templateFile));
       this.localizations.set(templateFile, result);
@@ -181,7 +260,7 @@ export class TemplateRepository {
         );
       }
       const stream = createReadStream(join(this.modelDir, file), { encoding: 'utf8' });
-      parsed = parseTcXmlStream(file, stream, template);
+      parsed = parseTcXmlStream(file, this.readCounted(stream), template);
       parsed.catch(() => this.parsedFiles.delete(file));
       this.parsedFiles.set(file, parsed);
     }

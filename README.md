@@ -29,8 +29,9 @@ Set the template directory in `server.config.json`:
 are optional. English display names are read from `<modelDir>/lang/`
 (`<template file>_en_US.xml`); without that folder the viewer shows names
 only. The server reads the directory at startup and indexes the classes of every
-template before it accepts requests (around ten seconds for ~90 templates),
-so restart it after adding or changing templates.
+template in the background (several seconds for ~90 templates); meanwhile
+the viewer shows a loader with the progress. Restart the server after adding
+or changing templates.
 
 ## Running
 

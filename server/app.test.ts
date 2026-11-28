@@ -80,6 +80,40 @@ describe('API on a small template directory', () => {
     expect(list.map((t) => t.displayName)).toEqual(['Application', 'Base', 'Broken']);
   });
 
+  it('reports index progress and answers 503 until the index is ready (LT3)', async () => {
+    const repository = await TemplateRepository.load(dir);
+    const instance = await buildApp({ repository });
+    expect((await instance.inject('/api/status')).json()).toMatchObject({ state: 'indexing' });
+    expect((await instance.inject('/api/templates')).statusCode).toBe(503);
+
+    await repository.index();
+    const status = (await instance.inject('/api/status')).json<{
+      state: string;
+      done: number;
+      total: number;
+    }>();
+    expect(status.state).toBe('ready');
+    expect(status.total).toBeGreaterThan(0);
+    expect(status.done).toBe(status.total);
+    expect((await instance.inject('/api/templates')).statusCode).toBe(200);
+  });
+
+  it('reports a malformed template file as an index error (LT3)', async () => {
+    const broken = mkdtempSync(join(tmpdir(), 'tc-viewer-broken-'));
+    try {
+      writeFileSync(join(broken, 'x_dependency.xml'), '<TcBusinessDataIncludes name="x"/>');
+      writeFileSync(join(broken, 'x_template.xml'), '<TcBusinessData>');
+      const repository = await TemplateRepository.load(broken);
+      await repository.index();
+      expect(repository.status()).toMatchObject({ state: 'error' });
+      expect(repository.status().message).toContain('x_template.xml');
+      const instance = await buildApp({ repository });
+      expect((await instance.inject('/api/templates')).statusCode).toBe(503);
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
+  });
+
   it('lists the classes each template declares itself, with display names (LT3)', async () => {
     const list = (await (await app()).inject('/api/templates')).json<TemplateListItem[]>();
     const classes = (name: string) => list.find((t) => t.name === name)?.classes;

@@ -446,15 +446,22 @@ LOV "MissingLOV" not found
 - **LT2.** A dependency file that is not well-formed, or lacks `name`, is an
    application error. An unreachable server is an application error as
    well. Both are displayed instead of the UI.
-- **LT3.** Before the server accepts requests, it parses the template file
-   and the localization (IN4) of every listed template and lists the
-   classes declared by the template's own `TcClass` elements — not those of
+- **LT3.** After it starts listening, the server indexes the templates in
+   the background: it parses the template file and the localization (IN4)
+   of every listed template and lists the classes declared by the template's own `TcClass` elements — not those of
    its dependencies — except `ImanRelation` (UI6). Each listed class has the
    display name of its `BusinessObject{::}<className>` key, searched as in
    TL4a; the list is sorted by display name, or by name when there is none,
-   ignoring case. A template file or localization that is not well-formed
-   stops the server with a message naming the file. The parse results are
-   kept for TL2 and TL2a.
+   ignoring case. The parse results are kept for TL2 and TL2a. Progress is
+   the share of bytes read of all template and localization files to index.
+   Until the index is ready, template requests are refused; a template file
+   or localization that is not well-formed ends the indexing with an error
+   naming the file, which is an application error (LT2).
+- **LT4.** While the server starts and indexes (LT3), the UI shows only a
+   startup screen: the loader image centered, under it a progress bar
+   proportional to the indexing progress, and a status message (waiting for
+   the server, indexing with a percentage, loading the list). An unreachable
+   server is waited for up to 30 seconds before it is reported (LT2).
 
 ## Use case: Load a template
 

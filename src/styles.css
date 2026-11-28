@@ -766,3 +766,58 @@ body.printing .diagram-area {
 .react-flow__node.node-focused .uml-class {
   box-shadow: 0 0 0 3px #3182ce;
 }
+
+/* LT3: startup screen while the server indexes the templates */
+
+.startup-screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #ffffff;
+  color: #4a5568;
+}
+
+.startup-screen__image {
+  max-width: min(320px, 60vw);
+  max-height: 40vh;
+  object-fit: contain;
+}
+
+.startup-screen__bar {
+  position: relative;
+  width: min(360px, 70vw);
+  height: 8px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.startup-screen__fill {
+  height: 100%;
+  border-radius: 4px;
+  background: #3182ce;
+  transition: width 0.25s ease;
+}
+
+/* Unknown progress: a sliding stripe. */
+.startup-screen__fill--unknown {
+  width: 30%;
+  animation: startup-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes startup-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.startup-screen__message {
+  margin: 0;
+  font-size: 13px;
+}

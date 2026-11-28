@@ -7,7 +7,14 @@ import { TemplatesPanel } from '../components/templates/TemplatesPanel';
 import type { TemplateInfo, TemplateListItem } from '../model/types';
 import { SelectionContext, type SelectedProperty } from './selection';
 import { closeTab, openTab, updateTab, type Tab, type TabsState } from './tabs';
-import { listTemplates, loadTemplate, type TemplateView } from './templates';
+import { StartupScreen } from '../components/startup/StartupScreen';
+import {
+  getStatus,
+  listTemplates,
+  loadTemplate,
+  type IndexStatus,
+  type TemplateView,
+} from './templates';
 
 /** State of one template tab (UI11, UI19, IV4). */
 export type TabState =
@@ -17,11 +24,16 @@ export type TabState =
 
 /** LT1, LT2: the template list from the server. */
 type ListState =
-  | { kind: 'loading' }
+  | { kind: 'loading'; progress?: number; message: string }
   | { kind: 'ready'; templates: TemplateListItem[] }
   | { kind: 'error'; message: string };
 
 const LOADING: TabState = { kind: 'loading' };
+
+/** LT3: how often the startup screen asks for the index progress. */
+const POLL_MS = 300;
+/** LT2: how long an unreachable server is waited for before an error. */
+const SERVER_WAIT_MS = 30_000;
 
 /** UI20: a request to center and highlight a class in a template's tab. */
 export interface FocusRequest {
@@ -32,7 +44,10 @@ export interface FocusRequest {
 }
 
 export default function App() {
-  const [templateList, setTemplateList] = useState<ListState>({ kind: 'loading' });
+  const [templateList, setTemplateList] = useState<ListState>({
+    kind: 'loading',
+    message: 'Connecting to the server…',
+  });
   // UI19: open template tabs.
   const [tabs, setTabs] = useState<TabsState<TabState>>({ tabs: [], activeName: null });
   const [selected, setSelected] = useState<SelectedProperty | null>(null);
@@ -46,16 +61,51 @@ export default function App() {
 
   const selection = useMemo(() => ({ selected, select: setSelected }), [selected]);
 
+  // LT3: poll the index progress until the server is ready, then load the list.
   useEffect(() => {
     let cancelled = false;
-    listTemplates().then(
-      (templates) => !cancelled && setTemplateList({ kind: 'ready', templates }),
-      (e: unknown) =>
-        !cancelled &&
-        setTemplateList({ kind: 'error', message: e instanceof Error ? e.message : String(e) }),
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const startedAt = Date.now();
+    const fail = (e: unknown) =>
+      setTemplateList({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+
+    const poll = async () => {
+      let status: IndexStatus;
+      try {
+        status = await getStatus();
+      } catch (e) {
+        // The server may still be starting (e.g. `npm run dev`); give it time.
+        if (cancelled) return;
+        if (Date.now() - startedAt > SERVER_WAIT_MS) {
+          fail(e);
+          return;
+        }
+        setTemplateList({ kind: 'loading', message: 'Waiting for the server…' });
+        timer = setTimeout(poll, POLL_MS);
+        return;
+      }
+      if (cancelled) return;
+      if (status.state === 'error') {
+        fail(new Error(status.message ?? 'Indexing failed'));
+      } else if (status.state === 'indexing') {
+        setTemplateList({
+          kind: 'loading',
+          message: 'Indexing templates…',
+          progress: status.total > 0 ? status.done / status.total : undefined,
+        });
+        timer = setTimeout(poll, POLL_MS);
+      } else {
+        setTemplateList({ kind: 'loading', message: 'Loading templates…', progress: 1 });
+        listTemplates().then(
+          (templates) => !cancelled && setTemplateList({ kind: 'ready', templates }),
+          (e: unknown) => !cancelled && fail(e),
+        );
+      }
+    };
+    void poll();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -69,7 +119,7 @@ export default function App() {
     );
   }
   if (templateList.kind === 'loading') {
-    return <div className="loading">Loading templates…</div>;
+    return <StartupScreen progress={templateList.progress} message={templateList.message} />;
   }
   const templates = templateList.templates;
 
