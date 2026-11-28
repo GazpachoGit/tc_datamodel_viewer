@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TemplateModelDto } from '../src/model/dto';
-import type { TemplateInfo } from '../src/model/types';
+import type { TemplateInfo, TemplateListItem } from '../src/model/types';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { TemplateRepository } from './repository';
@@ -80,6 +80,13 @@ describe('API on a small template directory', () => {
     expect(list.map((t) => t.displayName)).toEqual(['Application', 'Base', 'Broken']);
   });
 
+  it('lists the classes each template declares itself, with display names (LT3)', async () => {
+    const list = (await (await app()).inject('/api/templates')).json<TemplateListItem[]>();
+    const classes = (name: string) => list.find((t) => t.name === name)?.classes;
+    expect(classes('app')).toEqual([{ name: 'Leaf', displayName: 'Leaf Class' }]);
+    expect(classes('base')).toEqual([{ name: 'Mid' }, { name: 'Root' }]);
+  });
+
   it('returns the built model of a template (TL1-TL6)', async () => {
     const response = await (await app()).inject('/api/templates/app');
     expect(response.statusCode).toBe(200);
@@ -143,8 +150,17 @@ describe.skipIf(!existsSync(ISSUEMGMT_DIR))('issuemgmt template', () => {
   it('builds the model from referenced artifacts only', { timeout: 120_000 }, async () => {
     const instance = await buildApp({ repository: await TemplateRepository.open(ISSUEMGMT_DIR) });
 
-    const list = (await instance.inject('/api/templates')).json<TemplateInfo[]>();
+    const list = (await instance.inject('/api/templates')).json<TemplateListItem[]>();
     expect(list.map((t) => t.name)).toEqual(['cm', 'foundation', 'issuemgmt']);
+    // LT3: classes declared by the template itself, ImanRelation excluded.
+    const own = list.find((t) => t.name === 'issuemgmt')?.classes ?? [];
+    expect(own.find((c) => c.name === 'IssueReportRevision')?.displayName).toBe(
+      'Issue Report Revision',
+    );
+    expect(own.some((c) => c.name === 'ProblemReportRevision')).toBe(false);
+    const foundationClasses = list.find((t) => t.name === 'foundation')?.classes ?? [];
+    expect(foundationClasses.length).toBeGreaterThan(1000);
+    expect(foundationClasses.some((c) => c.name === 'ImanRelation')).toBe(false);
     const info = list.find((t) => t.name === 'issuemgmt');
     expect(info?.displayName).toBe('Issue Management');
     expect(info?.includes).toEqual(['foundation_template.xml', 'cm_template.xml']);

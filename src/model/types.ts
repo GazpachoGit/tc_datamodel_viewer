@@ -224,6 +224,19 @@ export interface TemplateInfo {
   includes: string[];
 }
 
+/** A class declared by a template's own file, for the templates panel (LT3). */
+export interface TemplateClass {
+  name: string;
+  /** Display name from the localizations (TL4a order), if any. */
+  displayName?: string;
+}
+
+/** An entry of `GET /api/templates` (LT1, LT3). */
+export interface TemplateListItem extends TemplateInfo {
+  /** Classes declared by the template's own TcClass elements, sorted (UI10). */
+  classes: TemplateClass[];
+}
+
 /** Invalid input (IV1-IV8) or malformed file detected while building the model. */
 export class ModelError extends Error {
   constructor(message: string) {

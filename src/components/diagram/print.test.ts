@@ -1,23 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { fitToPage } from './print';
+import { MAX_PAGE_SIDE_MM, pageForDiagram } from './print';
 
-describe('fitToPage (UI18)', () => {
-  it('puts a wide image on a landscape page, centered within the margins', () => {
-    const p = fitToPage(4000, 1000);
-    expect(p.orientation).toBe('landscape');
-    expect([p.pageWidth, p.pageHeight]).toEqual([297, 210]);
-    expect(p.width).toBeCloseTo(277);
-    expect(p.height).toBeCloseTo(277 / 4);
-    expect(p.x).toBeCloseTo(10);
-    expect(p.y).toBeCloseTo((210 - 277 / 4) / 2);
+describe('pageForDiagram (UI18)', () => {
+  it('sizes the page like the diagram on screen at 100 % (96 px per inch)', () => {
+    const page = pageForDiagram(960, 480);
+    expect(page.orientation).toBe('landscape');
+    expect(page.width).toBeCloseTo(254);
+    expect(page.height).toBeCloseTo(127);
   });
 
-  it('puts a tall image on a portrait page, limited by the height', () => {
-    const p = fitToPage(500, 2000);
-    expect(p.orientation).toBe('portrait');
-    expect(p.height).toBeCloseTo(277);
-    expect(p.width / p.height).toBeCloseTo(0.25);
-    expect(p.x).toBeGreaterThanOrEqual(10);
-    expect(p.y).toBeCloseTo(10);
+  it('uses portrait for a tall diagram', () => {
+    expect(pageForDiagram(300, 900).orientation).toBe('portrait');
+  });
+
+  it('shrinks a very large diagram to the PDF page limit, keeping proportions', () => {
+    const page = pageForDiagram(40000, 10000);
+    expect(page.width).toBeCloseTo(MAX_PAGE_SIDE_MM);
+    expect(page.width / page.height).toBeCloseTo(4);
   });
 });

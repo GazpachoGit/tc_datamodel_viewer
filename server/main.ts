@@ -14,7 +14,9 @@ import { TemplateRepository } from './repository';
 async function main(): Promise<void> {
   const paths = appPaths();
   const config = loadConfig(configArgument() ?? paths.configPath);
+  const started = Date.now();
   const repository = await TemplateRepository.open(config.modelDir);
+  const classCount = repository.list().reduce((n, t) => n + t.classes.length, 0);
 
   const app = await buildApp({
     repository,
@@ -23,7 +25,8 @@ async function main(): Promise<void> {
   await app.listen({ host: config.host, port: config.port });
 
   console.log(
-    `Templates: ${repository.list().length} from ${config.modelDir}\n` +
+    `Templates: ${repository.list().length} from ${config.modelDir}, ` +
+      `${classCount} classes indexed in ${Date.now() - started} ms\n` +
       `Viewer:    http://${config.host}:${config.port}/`,
   );
 }

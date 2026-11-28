@@ -1,6 +1,6 @@
 import { layoutModel, type DiagramData } from '../layout/layout';
 import { modelFromDto, type TemplateModelDto } from '../model/dto';
-import type { Model, TemplateInfo } from '../model/types';
+import type { Model, TemplateInfo, TemplateListItem } from '../model/types';
 
 /** A built template on the client (model.md, TemplateView). */
 export interface TemplateView {
@@ -15,8 +15,8 @@ export interface TemplateView {
 const views = new Map<string, Promise<TemplateView>>();
 
 /** LT1: the template list from the server, sorted by display name (UI10). */
-export async function listTemplates(): Promise<TemplateInfo[]> {
-  return getJson<TemplateInfo[]>('/api/templates');
+export async function listTemplates(): Promise<TemplateListItem[]> {
+  return getJson<TemplateListItem[]>('/api/templates');
 }
 
 /**

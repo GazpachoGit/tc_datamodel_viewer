@@ -11,12 +11,20 @@ import {
 } from '../src/model/parser';
 import {
   applyDisplayNames,
+  classDisplayName,
   localizationFileName,
   parseLocalizationStream,
   type Localization,
 } from '../src/model/localization';
 import { selectArtifacts, visibleClassNames } from '../src/model/selection';
-import { ModelError, type ParsedFile, type TemplateInfo } from '../src/model/types';
+import { IMAN_RELATION } from '../src/model/builder';
+import {
+  ModelError,
+  type ParsedFile,
+  type TemplateClass,
+  type TemplateInfo,
+  type TemplateListItem,
+} from '../src/model/types';
 
 /**
  * Templates of one directory and the caches of the use case "Load a
@@ -34,6 +42,8 @@ export class TemplateRepository {
   readonly modelDir: string;
   private readonly infos: TemplateInfo[];
   private readonly templateFiles: Set<string>;
+  /** LT3: the template list with the classes of each template. */
+  private items: TemplateListItem[] = [];
 
   private constructor(modelDir: string, infos: TemplateInfo[], templateFiles: Set<string>) {
     this.modelDir = modelDir;
@@ -59,12 +69,45 @@ export class TemplateRepository {
       }
     }
     infos.sort((a, b) => a.displayName.localeCompare(b.displayName));
-    return new TemplateRepository(modelDir, infos, templateFiles);
+    const repository = new TemplateRepository(modelDir, infos, templateFiles);
+    await repository.indexClasses();
+    return repository;
+  }
+
+  /**
+   * LT3: parses every template file and its localization (warming the TL2
+   * and TL2a caches) and lists the classes each template declares itself.
+   * A malformed file fails the start, naming the file.
+   */
+  private async indexClasses(): Promise<void> {
+    const items: TemplateListItem[] = [];
+    for (const info of this.infos) {
+      const file = await this.parse(info.templateFile, info.name, info.dependencyFile);
+      const localizations = await Promise.all(
+        [info.templateFile, ...info.includes].map((f) =>
+          this.templateFiles.has(f) ? this.localization(f) : Promise.resolve(new Map()),
+        ),
+      );
+      const names = new Set(
+        file.classes.map((c) => c.className).filter((name) => name !== IMAN_RELATION),
+      );
+      const classes: TemplateClass[] = Array.from(names, (name) => ({
+        name,
+        displayName: classDisplayName(localizations, name),
+      }));
+      classes.sort((a, b) =>
+        (a.displayName ?? a.name).localeCompare(b.displayName ?? b.name, undefined, {
+          sensitivity: 'base',
+        }),
+      );
+      items.push({ ...info, classes });
+    }
+    this.items = items;
   }
 
   /** UI10: the templates, sorted by display name. */
-  list(): TemplateInfo[] {
-    return this.infos;
+  list(): TemplateListItem[] {
+    return this.items;
   }
 
   find(name: string): TemplateInfo | undefined {

@@ -1,10 +1,20 @@
-import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import {
   Background,
   Controls,
   ReactFlow,
   ReactFlowProvider,
   ViewportPortal,
+  useNodesInitialized,
   useReactFlow,
   type OnNodesChange,
 } from '@xyflow/react';
@@ -32,7 +42,18 @@ export interface DiagramHandle {
  * Node positions start from the layout and then live here: dragging moves
  * nodes, and a node that grows (UI14) pushes the nodes it overlaps down.
  */
-export const Diagram = forwardRef<DiagramHandle, DiagramData>(function Diagram(props, ref) {
+/** UI20: center and highlight this class; a new `seq` repeats the request. */
+export interface DiagramFocus {
+  className: string;
+  seq: number;
+}
+
+type DiagramProps = DiagramData & { focus?: DiagramFocus };
+
+/** Duration of the centering animation (UI20). */
+const FOCUS_DURATION_MS = 400;
+
+export const Diagram = forwardRef<DiagramHandle, DiagramProps>(function Diagram(props, ref) {
   return (
     <ReactFlowProvider>
       <DiagramFlow {...props} handleRef={ref} />
@@ -43,11 +64,48 @@ export const Diagram = forwardRef<DiagramHandle, DiagramData>(function Diagram(p
 function DiagramFlow({
   nodes: initialNodes,
   edges,
+  focus,
   handleRef,
-}: DiagramData & { handleRef: Ref<DiagramHandle> }) {
+}: DiagramProps & { handleRef: Ref<DiagramHandle> }) {
   const [nodes, setNodes] = useState(initialNodes);
   const flow = useReactFlow<ClassNode>();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // UI20: center a requested class once the nodes are measured, and highlight
+  // it until the pane is clicked or another class is requested.
+  const nodesInitialized = useNodesInitialized();
+  // The focus request whose highlight the user dismissed by clicking the pane.
+  const [dismissedSeq, setDismissedSeq] = useState(0);
+  const focusedId = focus && focus.seq !== dismissedSeq ? focus.className : null;
+  const handledSeq = useRef(0);
+  useEffect(() => {
+    if (!focus || !nodesInitialized || focus.seq === handledSeq.current) {
+      return;
+    }
+    handledSeq.current = focus.seq;
+    const node = flow.getNode(focus.className);
+    if (!node) {
+      return;
+    }
+    const x = node.position.x + (node.measured?.width ?? 0) / 2;
+    const y = node.position.y + (node.measured?.height ?? 0) / 2;
+    // After the initial fitView of a newly opened tab.
+    const timer = setTimeout(() => {
+      void flow.setCenter(x, y, {
+        zoom: Math.max(flow.getZoom(), 1),
+        duration: FOCUS_DURATION_MS,
+      });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [focus, nodesInitialized, flow]);
+
+  const shownNodes = useMemo(
+    () =>
+      focusedId
+        ? nodes.map((node) => (node.id === focusedId ? { ...node, className: 'node-focused' } : node))
+        : nodes,
+    [nodes, focusedId],
+  );
 
   useImperativeHandle(
     handleRef,
@@ -147,9 +205,10 @@ function DiagramFlow({
   return (
     <div className="diagram" ref={containerRef}>
       <ReactFlow
-        nodes={nodes}
+        nodes={shownNodes}
         edges={edges}
         onNodesChange={onNodesChange}
+        onPaneClick={() => focus && setDismissedSeq(focus.seq)}
         nodeTypes={nodeTypes}
         fitView
         minZoom={0.05}

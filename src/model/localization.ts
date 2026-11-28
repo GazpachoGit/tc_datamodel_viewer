@@ -46,21 +46,32 @@ export async function parseLocalizationStream(
  * first, then includes), and the first text found wins.
  */
 export function applyDisplayNames(model: Model, localizations: Localization[]): void {
-  const lookup = (id: string) => {
-    for (const localization of localizations) {
-      const text = localization.get(id);
-      if (text) {
-        return text;
-      }
-    }
-    return undefined;
-  };
+  const lookup = (id: string) => lookupText(localizations, id);
   for (const umlClass of model.classes.values()) {
     umlClass.displayName = lookup(CLASS_PREFIX + umlClass.name);
     for (const property of [...umlClass.attributes.values(), ...umlClass.compounds.values()]) {
       property.displayName = lookup(PROPERTY_PREFIX + umlClass.name + SEP + property.name);
     }
   }
+}
+
+/** TL4a: the first text of `id` in the localizations, in order. */
+export function lookupText(localizations: Localization[], id: string): string | undefined {
+  for (const localization of localizations) {
+    const text = localization.get(id);
+    if (text) {
+      return text;
+    }
+  }
+  return undefined;
+}
+
+/** TL4a: the display name of a class. */
+export function classDisplayName(
+  localizations: Localization[],
+  className: string,
+): string | undefined {
+  return lookupText(localizations, CLASS_PREFIX + className);
 }
 
 /** SAX handler collecting the texts of the relevant `key` elements. */

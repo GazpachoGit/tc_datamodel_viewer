@@ -80,10 +80,10 @@ selected attributes in a properties panel.
    model and does not appear in the diagram or the properties panel.
 - **IV4.** When invalid input (IV1, IV2, IV5, IV6, IV7, IV8) is detected, the
    viewer aborts building the model of the main template and displays an
-   error message in the diagram area identifying the offending class and the
+   error message in the area of its tab (UI19) identifying the offending class and the
    duplicate property, conflicting parents, duplicate relation, duplicate GRM
-   rule, duplicate LOV attach, or inheritance cycle. The templates panel stays
-   available, so another template can be selected.
+   rule, duplicate LOV attach, or inheritance cycle. The templates panel and
+   the other tabs stay available.
 - **IV5.** A duplicate relation declaration — the same primary class and
    relation class pair declared more than once across all `TcStandardType`
    and `TcPropertyAttach` elements in all input files — is invalid input.
@@ -206,15 +206,20 @@ selected attributes in a properties panel.
    Main is the default tab and displays the content defined by AR1–AR3. The
    LOV tab is shown only while the selected item is an attribute with a
    non-empty list of LOV attachments and displays the content defined by AR4.
-- **UI9.** On startup the diagram is empty and shows a hint to select a
+- **UI9.** While no template tab is open (on startup or after the last tab
+   is closed), the diagram area is empty and shows a hint to select a
    template.
 - **UI10.** The templates panel lists the `displayName` of every template
    (LT1), sorted alphabetically. The template `name` is used as its internal
-   identifier. The selected template is highlighted.
-- **UI11.** Clicking a template starts the use case "Load a template". While
-   it runs, the diagram area shows a loading indicator, and clicks on
-   templates are ignored. When it finishes, the diagram of the template is
-   shown.
+   identifier. The template of the active tab (UI19) is highlighted. Each
+   template has a nested list of its classes (LT3), collapsed by default and
+   toggled with an arrow next to the template name; a class is shown as
+   `<display name> (<name>)`, or as its name when it has no display name.
+- **UI11.** Clicking a template activates its tab if it is already open;
+   otherwise it opens a new tab (UI19) and starts the use case "Load a
+   template" for it. While it runs, the tab shows a loading indicator and its
+   area a loading message; other templates can be opened meanwhile. When it
+   finishes, the diagram of the template is shown in its tab.
 - **UI12.** The diagram of a template shows only the following classes of its
    model:
    - classes declared by a `TcClass` of the main template or extended by the
@@ -251,9 +256,13 @@ selected attributes in a properties panel.
    layout is not recomputed when a class is expanded or collapsed;
    expanding a class moves the nodes it would overlap down, and collapsing
    it moves nothing.
-- **UI16.** The templates panel has a search field. The list shows the
-   templates whose `name` or `displayName` contains the search text,
-   ignoring case; when none match, it shows a message. The search field
+- **UI16.** The templates panel has a search field. The search text is
+   matched, ignoring case, against the `name` and `displayName` of the
+   templates and the name and display name of their classes (LT3). A
+   template is shown when it or one of its classes matches. When classes
+   match, its class list is expanded and shows only those classes; when only
+   the template matches, its list is collapsed and complete. When nothing
+   matches, the panel shows a message. The search field
    stays visible at the top of the panel while the list scrolls.
 - **UI17.** The templates panel and the properties panel can each be
    collapsed with an arrow button in the panel header that points to the
@@ -261,16 +270,40 @@ selected attributes in a properties panel.
    leaves a narrow tab at that edge with the panel name; clicking the tab
    shows the panel again.
 - **UI18.** Above the templates panel header there are two buttons, enabled
-   while a template diagram is displayed. Both print the diagram in its
+   while the active tab (UI19) displays a template diagram, which they
+   print. Both print the diagram in its
    current state (expanded and collapsed nodes, moved nodes, highlights):
    - **Print** opens the browser print dialog. The printed page shows only
      the whole diagram fitted to an A4 landscape page; the panels and the
      diagram controls are hidden. Afterwards the previous view is restored.
    - **Print image** saves a PDF file `<template name>-diagram.pdf` with an
-     image of the whole diagram fitted to one A4 page, in the orientation
-     that matches the diagram.
+     image of the whole diagram on a single page that has the size of the
+     diagram (1 px = 1/96 inch, as on screen at 100 %), in the orientation
+     that matches the diagram. A diagram larger than the PDF page limit of
+     5080 mm per side is scaled down proportionally to that limit.
 
    The buttons are not shown while the templates panel is collapsed.
+- **UI19.** Open templates are shown as browser-like tabs above the diagram
+   area, in the order they were opened; one tab is active and its content
+   fills the diagram area:
+   - tabs have a fixed width and show the template `displayName`, truncated
+     with an ellipsis when too long; hovering a tab shows a tooltip with the
+     `displayName` and the `name`;
+   - a tab shows a loading indicator while its template loads and marks a
+     failed template;
+   - clicking a tab activates it; its close button or a middle click closes
+     it. Closing the active tab activates its right neighbour, otherwise its
+     left one. An inactive tab can be closed without activating it;
+   - when the tabs do not fit, the tab strip scrolls horizontally;
+   - each tab keeps its diagram state (node positions, expanded and collapsed
+     nodes, zoom and pan) while other tabs are active;
+   - switching or closing the active tab clears the properties panel
+     selection.
+- **UI20.** Clicking a class in the templates panel opens its template as in
+   UI11 (or activates the open tab), centers the class in the diagram once it
+   is displayed, and highlights it with a blue frame. The highlight stays
+   until the empty diagram area is clicked or another class is picked; the
+   properties panel selection is not changed.
 
 ### Properties Panel
 
@@ -413,6 +446,15 @@ LOV "MissingLOV" not found
 - **LT2.** A dependency file that is not well-formed, or lacks `name`, is an
    application error. An unreachable server is an application error as
    well. Both are displayed instead of the UI.
+- **LT3.** Before the server accepts requests, it parses the template file
+   and the localization (IN4) of every listed template and lists the
+   classes declared by the template's own `TcClass` elements — not those of
+   its dependencies — except `ImanRelation` (UI6). Each listed class has the
+   display name of its `BusinessObject{::}<className>` key, searched as in
+   TL4a; the list is sorted by display name, or by name when there is none,
+   ignoring case. A template file or localization that is not well-formed
+   stops the server with a message naming the file. The parse results are
+   kept for TL2 and TL2a.
 
 ## Use case: Load a template
 

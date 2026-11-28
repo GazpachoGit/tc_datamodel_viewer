@@ -1,63 +1,45 @@
 import { getNodesBounds, getViewportForBounds, type ReactFlowInstance } from '@xyflow/react';
-import { toPng } from 'html-to-image';
-import { jsPDF } from 'jspdf';
 import type { ClassNode } from '../../layout/layout';
 
 type Flow = ReactFlowInstance<ClassNode>;
 
-/** A4 in millimetres, portrait. */
-const A4 = { width: 210, height: 297 };
-const PAGE_MARGIN_MM = 10;
 /** Snapshot resolution: pixels per diagram unit, limited by MAX_IMAGE_SIDE. */
 const IMAGE_SCALE = 2;
+/** Larger canvases are not rendered by every browser (Safari). */
 const MAX_IMAGE_SIDE = 8000;
 const IMAGE_PADDING = 20;
+/** One CSS pixel (1/96 inch) in millimetres: the diagram's size on screen at 100 %. */
+const MM_PER_PX = 25.4 / 96;
+/** PDF limit for a page side: 14 400 pt (200 inches). */
+export const MAX_PAGE_SIDE_MM = 200 * 25.4;
 
-/** Where an image goes on a page, in page units. */
-export interface PagePlacement {
+/** A PDF page in millimetres. */
+export interface DiagramPage {
   orientation: 'portrait' | 'landscape';
-  pageWidth: number;
-  pageHeight: number;
-  x: number;
-  y: number;
   width: number;
   height: number;
 }
 
 /**
- * Fits an image onto an A4-like page (given in portrait), choosing the
- * orientation that matches the image, keeping its aspect ratio, centering it
- * inside the margins.
+ * UI18: a page with the size of the diagram (CSS pixels at 1/96 inch),
+ * scaled down proportionally when a side exceeds the PDF limit.
  */
-export function fitToPage(
-  imageWidth: number,
-  imageHeight: number,
-  page: { width: number; height: number } = A4,
-  margin = PAGE_MARGIN_MM,
-): PagePlacement {
-  const landscape = imageWidth > imageHeight;
-  const pageWidth = landscape ? page.height : page.width;
-  const pageHeight = landscape ? page.width : page.height;
-  const scale = Math.min(
-    (pageWidth - 2 * margin) / imageWidth,
-    (pageHeight - 2 * margin) / imageHeight,
+export function pageForDiagram(contentWidth: number, contentHeight: number): DiagramPage {
+  const shrink = Math.min(
+    1,
+    MAX_PAGE_SIDE_MM / (contentWidth * MM_PER_PX),
+    MAX_PAGE_SIDE_MM / (contentHeight * MM_PER_PX),
   );
-  const width = imageWidth * scale;
-  const height = imageHeight * scale;
   return {
-    orientation: landscape ? 'landscape' : 'portrait',
-    pageWidth,
-    pageHeight,
-    x: (pageWidth - width) / 2,
-    y: (pageHeight - height) / 2,
-    width,
-    height,
+    orientation: contentWidth > contentHeight ? 'landscape' : 'portrait',
+    width: contentWidth * MM_PER_PX * shrink,
+    height: contentHeight * MM_PER_PX * shrink,
   };
 }
 
 /**
  * UI18 "Print image": renders every node of the diagram, in its current
- * state, into a PNG and saves it as a one-page A4 PDF.
+ * state, into a PNG and saves it as a one-page PDF sized to the diagram.
  */
 export async function exportImage(flow: Flow, viewport: HTMLElement, fileName: string) {
   const bounds = getNodesBounds(flow.getNodes());
@@ -79,6 +61,8 @@ export async function exportImage(flow: Flow, viewport: HTMLElement, fileName: s
     `${IMAGE_PADDING * scale}px`,
   );
 
+  // The export libraries are loaded on first use, keeping the main bundle small.
+  const [{ toPng }, { jsPDF }] = await Promise.all([import('html-to-image'), import('jspdf')]);
   const dataUrl = await toPng(viewport, {
     backgroundColor: '#ffffff',
     width,
@@ -90,9 +74,13 @@ export async function exportImage(flow: Flow, viewport: HTMLElement, fileName: s
     },
   });
 
-  const placement = fitToPage(width, height);
-  const pdf = new jsPDF({ orientation: placement.orientation, unit: 'mm', format: 'a4' });
-  pdf.addImage(dataUrl, 'PNG', placement.x, placement.y, placement.width, placement.height);
+  const page = pageForDiagram(contentWidth, contentHeight);
+  const pdf = new jsPDF({
+    orientation: page.orientation,
+    unit: 'mm',
+    format: [page.width, page.height],
+  });
+  pdf.addImage(dataUrl, 'PNG', 0, 0, page.width, page.height);
   pdf.save(fileName);
 }
 
